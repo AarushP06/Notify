@@ -3,7 +3,7 @@
 Notify (Notification of Obituary & Transfer of Information) helps Sun Life Financial
 find pension clients who may have died. It collects obituary data, matches it to client
 profiles, lets employees investigate possible matches, and passes confirmed deaths on
-to the transfer process.
+to the transfer process..
 
 This is a team project for the External Client Project course (420-N53-LA) at
 Champlain College Saint-Lambert, August 2026 to May 2027. Client: Sun Life Financial.
