@@ -23,10 +23,11 @@ spring:
     locations: classpath:db/migration
     clean-disabled: true
     validate-migration-naming: true
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
+      include-binding-errors: never
 
 server:
   port: 8080
-  error:
-    include-message: never
-    include-stacktrace: never
-    include-binding-errors: never

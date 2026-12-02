@@ -13,7 +13,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -43,8 +43,7 @@ class NotifyBackendApplicationTests {
     void statusVerifiesRealPostgresqlConnection() throws Exception {
         mockMvc.perform(get("/api/status"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.application").value("UP"))
-                .andExpect(jsonPath("$.database").value("UP"));
+                .andExpect(content().json("{\"application\":\"UP\",\"database\":\"UP\"}"));
     }
 
 }
