@@ -1,58 +1,116 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
-function mockResponse(status: number, body: unknown) {
-  return new Response(JSON.stringify(body), {
+function response(status: number, body?: unknown) {
+  return new Response(body === undefined ? null : JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
 }
 
-describe('project connection', () => {
-  it('shows loading while the request is pending', () => {
-    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+function mockApi(role: 'EMPLOYEE' | 'MANAGER') {
+  const fetch = vi.fn((url: string) => {
+    if (url === '/api/me') return Promise.resolve(response(200, { name: role === 'MANAGER' ? 'Luc Bergeron' : 'Marie Dubois', role }))
+    if (url === '/api/status') return Promise.resolve(response(200, { application: 'UP', database: 'UP' }))
+    return Promise.reject(new Error('Unexpected request'))
+  })
+  vi.stubGlobal('fetch', fetch)
+  return fetch
+}
+
+beforeEach(() => window.history.replaceState({}, '', '/'))
+
+describe('NTF-11 app shell', () => {
+  it('sends an employee from /accounts to access denied', async () => {
+    window.history.replaceState({}, '', '/accounts')
+    mockApi('EMPLOYEE')
     render(<App />)
-    expect(screen.getByRole('status')).toHaveTextContent('Checking connection')
-    expect(screen.getByRole('button')).toBeDisabled()
+
+    expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/access-denied')
+    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
   })
 
-  it('calls the relative API and reports a verified connection', async () => {
-    const fetch = vi.fn().mockResolvedValue(mockResponse(200, { application: 'UP', database: 'UP' }))
-    vi.stubGlobal('fetch', fetch)
+  it('lets a manager open /accounts', async () => {
+    window.history.replaceState({}, '', '/accounts')
+    mockApi('MANAGER')
     render(<App />)
-    expect(await screen.findByText('All systems connected')).toBeInTheDocument()
-    expect(fetch).toHaveBeenCalledWith('/api/status', expect.objectContaining({ cache: 'no-store' }))
+
+    expect(await screen.findByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+    expect(screen.getByText('Coming soon')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Accounts' })).toHaveClass('active')
   })
 
-  it('distinguishes an unavailable database', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse(503, { application: 'UP', database: 'DOWN' })))
+  it('shows Accounts in the manager menu only', async () => {
+    mockApi('EMPLOYEE')
     render(<App />)
-    expect(await screen.findByText('Database unavailable')).toBeInTheDocument()
+    expect(await screen.findByText('Marie Dubois')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
+    expect(screen.getByText('INSIGHTS')).toBeInTheDocument()
+
+    cleanup()
+    mockApi('MANAGER')
+    render(<App />)
+    expect(await screen.findByText('Luc Bergeron')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Accounts' })).toBeInTheDocument()
+    expect(screen.getByText('ADMIN')).toBeInTheDocument()
   })
 
-  it('handles an unavailable backend and allows retry', async () => {
+  it('shows a sign-in message after /api/me returns 401', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(401)))
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Please sign in' })).toBeInTheDocument()
+  })
+
+  it('offers retry after /api/me fails and recovers', async () => {
     const fetch = vi.fn()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce(mockResponse(200, { application: 'UP', database: 'UP' }))
+      .mockRejectedValueOnce(new TypeError('Network error'))
+      .mockResolvedValueOnce(response(200, { name: 'Marie Dubois', role: 'EMPLOYEE' }))
+      .mockResolvedValue(response(200, { application: 'UP', database: 'UP' }))
     vi.stubGlobal('fetch', fetch)
     render(<App />)
-    expect(await screen.findByText('Connection unavailable')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /check again/i }))
-    expect(await screen.findByText('All systems connected')).toBeInTheDocument()
-    expect(fetch).toHaveBeenCalledTimes(2)
+
+    expect(await screen.findByRole('heading', { name: 'Could not load your account' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
   })
 
-  it('rejects an unexpected API response', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse(200, { message: 'unrelated service' })))
+  it('shows the retry state for a /api/me server error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(500)))
     render(<App />)
-    expect(await screen.findByText('Connection unavailable')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Could not load your account' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
-  it('handles a server error without rendering its contents', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('Internal details', { status: 500 })))
+  it('stops waiting when /api/me times out', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('fetch', vi.fn((_url: string, options: RequestInit) => new Promise((_resolve, reject) => {
+        options.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+      })))
+      render(<App />)
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      expect(screen.getByRole('heading', { name: 'Could not load your account' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows page not found for an unknown path', async () => {
+    window.history.replaceState({}, '', '/does-not-exist')
+    mockApi('EMPLOYEE')
     render(<App />)
-    expect(await screen.findByText('Connection unavailable')).toBeInTheDocument()
-    expect(screen.queryByText('Internal details')).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+  })
+
+  it('keeps the status check and disabled sign-out control', async () => {
+    const fetch = mockApi('EMPLOYEE')
+    render(<App />)
+    expect(await screen.findByText('System connected')).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith('/api/status', expect.objectContaining({ cache: 'no-store' }))
+    expect(screen.getByRole('button', { name: /sign out/i })).toBeDisabled()
+    expect(screen.getByTitle('Sign-out comes with sign-in (NTF-21)')).toBeInTheDocument()
   })
 })
