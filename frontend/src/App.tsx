@@ -40,7 +40,7 @@ function AppRoutes({ user }: { user: User }) {
         <Route path="statistics" element={<PlaceholderPage title="Statistics" />} />
         <Route path="support" element={<PlaceholderPage title="Support" />} />
         <Route element={<ManagerOnly user={user} />}>
-          <Route path="accounts" element={<PlaceholderPage title="Accounts" />} />
+          <Route path="accounts" element={<PlaceholderPage title="Users" />} />
           <Route path="transfers" element={<PlaceholderPage title="Transfers" />} />
         </Route>
         <Route path="access-denied" element={<MessagePage title="Access denied" message="You don't have permission to view this page." />} />

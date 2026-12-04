@@ -31,10 +31,10 @@ describe('NTF-11 app shell', () => {
     expect(screen.getByText('Coming soon')).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Investigations' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
   })
 
-  it.each(['/investigations', '/accounts'])('redirects a client from %s to My account', async (path) => {
+  it.each(['/investigations', '/accounts', '/transfers'])('redirects a client from %s to My account', async (path) => {
     window.history.replaceState({}, '', path)
     mockApi('CLIENT')
     render(<App />)
@@ -42,7 +42,7 @@ describe('NTF-11 app shell', () => {
     expect(await screen.findByRole('heading', { name: 'My account' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/')
     expect(screen.queryByRole('link', { name: 'Investigations' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
   })
 
   it('sends an employee from /accounts to access denied', async () => {
@@ -52,7 +52,7 @@ describe('NTF-11 app shell', () => {
 
     expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/access-denied')
-    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
   })
 
@@ -61,23 +61,23 @@ describe('NTF-11 app shell', () => {
     mockApi('MANAGER')
     render(<App />)
 
-    expect(await screen.findByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Users' })).toBeInTheDocument()
     expect(screen.getByText('Coming soon')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Accounts' })).toHaveClass('active')
+    expect(screen.getByRole('link', { name: 'Users' })).toHaveClass('active')
   })
 
-  it('shows Accounts in the manager menu only', async () => {
+  it('shows Users in the manager menu only', async () => {
     mockApi('EMPLOYEE')
     render(<App />)
     expect(await screen.findByText('Marie Dubois')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
     expect(screen.getByText('INSIGHTS')).toBeInTheDocument()
 
     cleanup()
     mockApi('MANAGER')
     render(<App />)
     expect(await screen.findByText('Luc Bergeron')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Accounts' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Users' })).toBeInTheDocument()
     expect(screen.getByText('ADMIN')).toBeInTheDocument()
   })
 
@@ -85,6 +85,8 @@ describe('NTF-11 app shell', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(401)))
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Please sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'My account' })).not.toBeInTheDocument()
   })
 
   it('offers retry after /api/me fails and recovers', async () => {

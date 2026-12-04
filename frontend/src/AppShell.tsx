@@ -17,7 +17,7 @@ const pageTitles: Record<string, string> = {
   '/investigations': 'Investigations',
   '/reports': 'Reports',
   '/statistics': 'Statistics',
-  '/accounts': 'Accounts',
+  '/accounts': 'Users',
   '/transfers': 'Transfers',
   '/support': 'Support',
   '/access-denied': 'Access denied',
@@ -51,7 +51,7 @@ function Sidebar({ user }: { user: User }) {
         <div className="nav-group">
           <div className="nav-heading">{user.role === 'MANAGER' ? 'ADMIN' : 'INSIGHTS'}</div>
           {user.role === 'MANAGER' && <>
-            <NavigationItem label="Accounts" to="/accounts" icon={accountsIcon} />
+            <NavigationItem label="Users" to="/accounts" icon={accountsIcon} />
             <NavigationItem label="Transfers" to="/transfers" icon={transfersIcon} />
           </>}
           <NavigationItem label="Statistics" to="/statistics" icon={statisticsIcon} />
