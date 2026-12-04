@@ -45,6 +45,7 @@ jobs:
   backend:
     name: Backend - build and test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: notify-backend
@@ -71,6 +72,7 @@ jobs:
     name: Docker - build image and smoke test
     needs: [frontend, backend]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       POSTGRES_DB: notify
       POSTGRES_USER: notify_ci
@@ -95,6 +97,7 @@ jobs:
     needs: [smoke-test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: production
     permissions:
       contents: read
@@ -126,6 +129,7 @@ jobs:
     needs: [frontend, backend, smoke-test, deploy]
     if: failure()
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Write failure summary
         env:
