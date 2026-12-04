@@ -47,11 +47,11 @@ describe('NTF-11 app shell', () => {
     const nav = within(screen.getByRole('navigation', { name: 'Public navigation' }))
     expect(nav.getByRole('link', { name: 'Find a notice' })).toBeInTheDocument()
     expect(nav.getByRole('link', { name: 'Browse notices' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Staff sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Staff sign in' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'My account' })).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Investigations' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
   })
 
   it.each(['guest', 'client'] as const)('redirects a %s from staff routes to Obituaries', async (visitor) => {
@@ -97,7 +97,7 @@ describe('NTF-11 app shell', () => {
 
     expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/access-denied')
-    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
   })
 
@@ -106,23 +106,23 @@ describe('NTF-11 app shell', () => {
     mockApi('MANAGER')
     render(<App />)
 
-    expect(await screen.findByRole('heading', { name: 'Users' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
     expect(screen.getByText('Coming soon')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Users' })).toHaveClass('active')
+    expect(screen.getByRole('link', { name: 'Accounts' })).toHaveClass('active')
   })
 
-  it('shows Users in the manager menu only', async () => {
+  it('shows Accounts in the manager menu only', async () => {
     mockApi('EMPLOYEE')
     render(<App />)
     expect(await screen.findByText('Marie Dubois')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
     expect(screen.getByText('INSIGHTS')).toBeInTheDocument()
 
     cleanup()
     mockApi('MANAGER')
     render(<App />)
     expect(await screen.findByText('Luc Bergeron')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Users' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Accounts' })).toBeInTheDocument()
     expect(screen.getByText('ADMIN')).toBeInTheDocument()
   })
 

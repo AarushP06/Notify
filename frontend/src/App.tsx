@@ -26,7 +26,7 @@ function AppRoutes({ user }: { user: User | null }) {
   if (!user || user.role === 'CLIENT') {
     return (
       <Routes>
-        <Route element={<PublicShell />}>
+        <Route element={<PublicShell isClient={user?.role === 'CLIENT'} />}>
           <Route index element={<PlaceholderPage title="Obituaries" />} />
           <Route path="browse" element={<PlaceholderPage title="Browse notices" />} />
           <Route path="newspapers" element={<PlaceholderPage title="Newspapers" />} />
@@ -51,7 +51,7 @@ function AppRoutes({ user }: { user: User | null }) {
         <Route path="statistics" element={<PlaceholderPage title="Statistics" />} />
         <Route path="support" element={<PlaceholderPage title="Support" />} />
         <Route element={<ManagerOnly user={user} />}>
-          <Route path="accounts" element={<PlaceholderPage title="Users" />} />
+          <Route path="accounts" element={<PlaceholderPage title="Accounts" />} />
           <Route path="transfers" element={<PlaceholderPage title="Transfers" />} />
         </Route>
         <Route path="access-denied" element={<MessagePage title="Access denied" message="You don't have permission to view this page." />} />

@@ -2,7 +2,7 @@ import { NavLink, Outlet } from 'react-router'
 import bellIcon from './assets/icons/bell.svg'
 import searchIcon from './assets/icons/search.svg'
 
-export default function PublicShell() {
+export default function PublicShell({ isClient }: { isClient: boolean }) {
   return (
     <div className="public-shell">
       <header className="public-header">
@@ -14,7 +14,7 @@ export default function PublicShell() {
           <div className="public-header-actions">
             <NavLink to="/" className="public-search" aria-label="Search notices"><img src={searchIcon} alt="" /></NavLink>
             <span className="public-language" aria-label="Language: English"><strong>EN</strong><span> / </span>FR</span>
-            <NavLink to="/sign-in" className="public-sign-in">Staff sign in</NavLink>
+            {!isClient && <NavLink to="/sign-in" className="public-sign-in">Staff sign in</NavLink>}
           </div>
         </div>
         <nav className="public-nav" aria-label="Public navigation">
