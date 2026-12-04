@@ -26,15 +26,17 @@ function AppRoutes({ user }: { user: User | null }) {
   if (!user || user.role === 'CLIENT') {
     return (
       <Routes>
-        <Route element={<PublicShell isClient={user?.role === 'CLIENT'} />}>
+        <Route element={<PublicShell />}>
           <Route index element={<PlaceholderPage title="Obituaries" />} />
-          <Route path="obituaries/:id" element={<PlaceholderPage title="Obituary details" />} />
-          <Route path="support" element={<PlaceholderPage title="Support" />} />
-          {user ? <Route path="my-account" element={<PlaceholderPage title="My account" />} /> : <>
-            <Route path="sign-in" element={<PlaceholderPage title="Sign in" />} />
-            <Route path="register" element={<PlaceholderPage title="Register" />} />
-          </>}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="browse" element={<PlaceholderPage title="Browse notices" />} />
+          <Route path="newspapers" element={<PlaceholderPage title="Newspapers" />} />
+          <Route path="how-it-works" element={<PlaceholderPage title="How it works" />} />
+          <Route path="help" element={<PlaceholderPage title="Help" />} />
+          <Route path="notices/:id" element={<PlaceholderPage title="Notice details" />} />
+          <Route path="sign-in" element={<PlaceholderPage title="Sign in" />} />
+          {['investigations', 'reports', 'statistics', 'support', 'accounts', 'transfers'].map((path) =>
+            <Route key={path} path={path} element={<Navigate to="/" replace />} />)}
+          <Route path="*" element={<MessagePage title="Page not found" message="We couldn't find the page you're looking for." />} />
         </Route>
       </Routes>
     )

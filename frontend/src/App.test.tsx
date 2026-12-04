@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
@@ -20,39 +20,45 @@ function mockApi(role: 'EMPLOYEE' | 'MANAGER' | 'CLIENT') {
   return fetch
 }
 
+function mockGuestApi() {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(401)))
+}
+
 beforeEach(() => window.history.replaceState({}, '', '/'))
 
 describe('NTF-11 app shell', () => {
-  it('shows a guest the public obituary page and sign-in links', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(401)))
+  it('shows a guest the public site and Staff sign in', async () => {
+    mockGuestApi()
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Obituaries' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in')
-    expect(screen.getByRole('link', { name: 'Register' })).toHaveAttribute('href', '/register')
+    const nav = within(screen.getByRole('navigation', { name: 'Public navigation' }))
+    expect(nav.getByRole('link', { name: 'Find a notice' })).toHaveAttribute('href', '/')
+    expect(nav.getByRole('link', { name: 'Browse notices' })).toHaveAttribute('href', '/browse')
+    expect(screen.getByRole('link', { name: 'Staff sign in' })).toHaveAttribute('href', '/sign-in')
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
   })
 
-  it('shows a client the public obituary page and My account link', async () => {
+  it('shows a client the same public site without a staff menu', async () => {
     mockApi('CLIENT')
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Obituaries' })).toBeInTheDocument()
-    expect(screen.getByText('Coming soon')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'My account' })).toHaveAttribute('href', '/my-account')
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled()
-    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Register' })).not.toBeInTheDocument()
+    const nav = within(screen.getByRole('navigation', { name: 'Public navigation' }))
+    expect(nav.getByRole('link', { name: 'Find a notice' })).toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Browse notices' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Staff sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'My account' })).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Investigations' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
   })
 
   it.each(['guest', 'client'] as const)('redirects a %s from staff routes to Obituaries', async (visitor) => {
-    for (const path of ['/investigations', '/accounts', '/transfers']) {
+    for (const path of ['/investigations', '/reports', '/statistics', '/support', '/accounts', '/transfers']) {
       window.history.replaceState({}, '', path)
       if (visitor === 'client') mockApi('CLIENT')
-      else vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(401)))
+      else mockGuestApi()
       const view = render(<App />)
 
       expect(await screen.findByRole('heading', { name: 'Obituaries' })).toBeInTheDocument()
@@ -62,28 +68,26 @@ describe('NTF-11 app shell', () => {
     }
   })
 
-  it('opens public placeholder pages', async () => {
-    window.history.replaceState({}, '', '/obituaries/1')
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(401)))
-    render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Obituary details' })).toBeInTheDocument()
-
-    cleanup()
-    window.history.replaceState({}, '', '/my-account')
-    mockApi('CLIENT')
-    render(<App />)
-    expect(await screen.findByRole('heading', { name: 'My account' })).toBeInTheDocument()
-  })
-
   it.each([
-    ['/support', 'Support'],
+    ['/browse', 'Browse notices'],
+    ['/newspapers', 'Newspapers'],
+    ['/how-it-works', 'How it works'],
+    ['/help', 'Help'],
+    ['/notices/1', 'Notice details'],
     ['/sign-in', 'Sign in'],
-    ['/register', 'Register'],
   ])('opens the guest placeholder at %s', async (path, title) => {
     window.history.replaceState({}, '', path)
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(401)))
+    mockGuestApi()
     render(<App />)
-    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: title, level: 1 })).toBeInTheDocument()
+  })
+
+  it('shows Page not found inside the public shell for an unknown path', async () => {
+    window.history.replaceState({}, '', '/not-a-page')
+    mockGuestApi()
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Public navigation' })).toBeInTheDocument()
   })
 
   it('sends an employee from /accounts to access denied', async () => {

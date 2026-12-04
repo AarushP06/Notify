@@ -1,27 +1,59 @@
 import { NavLink, Outlet } from 'react-router'
 import bellIcon from './assets/icons/bell.svg'
+import searchIcon from './assets/icons/search.svg'
 
-export default function PublicShell({ isClient }: { isClient: boolean }) {
+export default function PublicShell() {
   return (
     <div className="public-shell">
       <header className="public-header">
-        <NavLink to="/" className="public-brand" aria-label="Notify home">
-          <span className="brand-mark"><img src={bellIcon} alt="" /></span>
-          <span>Notify</span>
-        </NavLink>
+        <div className="public-header-inner">
+          <NavLink to="/" className="public-brand" aria-label="Notify home">
+            <span className="brand-mark"><img src={bellIcon} alt="" /></span>
+            <span>Notify</span>
+          </NavLink>
+          <div className="public-header-actions">
+            <NavLink to="/" className="public-search" aria-label="Search notices"><img src={searchIcon} alt="" /></NavLink>
+            <span className="public-language" aria-label="Language: English"><strong>EN</strong><span> / </span>FR</span>
+            <NavLink to="/sign-in" className="public-sign-in">Staff sign in</NavLink>
+          </div>
+        </div>
         <nav className="public-nav" aria-label="Public navigation">
-          <NavLink to="/" end>Obituaries</NavLink>
-          <NavLink to="/support">Support</NavLink>
-          {isClient ? <>
-            <NavLink to="/my-account">My account</NavLink>
-            <button type="button" disabled title="Sign-out comes with sign-in (NTF-21)">Sign out</button>
-          </> : <>
-            <NavLink to="/sign-in">Sign in</NavLink>
-            <NavLink to="/register">Register</NavLink>
-          </>}
+          <div className="public-nav-inner">
+            <NavLink to="/" end>Find a notice</NavLink>
+            <NavLink to="/browse">Browse notices</NavLink>
+            <NavLink to="/newspapers">Newspapers</NavLink>
+            <NavLink to="/how-it-works">How it works</NavLink>
+            <NavLink to="/help">Help</NavLink>
+          </div>
         </nav>
       </header>
-      <main className="page-content public-content"><Outlet /></main>
+
+      <div className="public-banner">
+        <div className="public-banner-inner">
+          <p>Public notices from Quebec newspapers, updated every day</p>
+          <NavLink to="/how-it-works">How notices are collected →</NavLink>
+        </div>
+      </div>
+
+      <main className="public-content"><Outlet /></main>
+
+      <footer className="public-footer">
+        <div className="public-footer-inner">
+          <div className="public-footer-main">
+            <div className="public-footer-brand">
+              <div className="public-brand"><span className="brand-mark"><img src={bellIcon} alt="" /></span><span>Notify</span></div>
+              <p>A free way to find public obituary notices published in Quebec.</p>
+            </div>
+            <div className="public-footer-links"><h2>Find notices</h2><NavLink to="/">Find a notice</NavLink><NavLink to="/browse">Browse notices</NavLink><NavLink to="/newspapers">Newspapers</NavLink></div>
+            <div className="public-footer-links"><h2>Help</h2><NavLink to="/help">Help</NavLink><NavLink to="/how-it-works">How it works</NavLink></div>
+            <div className="public-footer-links"><h2>About</h2><NavLink to="/how-it-works">About Notify</NavLink></div>
+          </div>
+          <div className="public-footer-bottom">
+            <span>© 2026 Notify. Notices are published by their original sources.</span>
+            <span>English · Français</span>
+          </div>
+        </div>
+      </footer>
     </div>
   )
 }
