@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import type { User } from './auth'
 import StatusIndicator from './StatusIndicator'
 import bellIcon from './assets/icons/bell.svg'

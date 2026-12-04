@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "notify.dev-user.name=Morgan Manager",
         "notify.dev-user.role=MANAGER"
 })
-@Import({SecurityConfiguration.class, DevUser.class, SecurityConfigurationTests.ProbeController.class})
+@Import({SecurityConfiguration.class, DevUser.class, SecurityProbeController.class})
 class DevUserSecurityTests {
 
     @Autowired
@@ -26,7 +26,7 @@ class DevUserSecurityTests {
 
     @Test
     void configuredDevManagerCanAccessManagerEndpoint() throws Exception {
-        mockMvc.perform(get("/api/manager/probe"))
+        mockMvc.perform(get("/api/accounts"))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/me"))
                 .andExpect(status().isOk())

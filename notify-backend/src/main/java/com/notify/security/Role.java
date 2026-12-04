@@ -1,10 +1,12 @@
 package com.notify.security;
 
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.AccessDeniedException;
 
 public enum Role {
     EMPLOYEE,
-    MANAGER;
+    MANAGER,
+    CLIENT;
 
     public String authority() {
         return "ROLE_" + name();
@@ -17,6 +19,6 @@ public enum Role {
                 return role;
             }
         }
-        throw new IllegalStateException("Authenticated user has no supported role");
+        throw new AccessDeniedException("Authenticated user has no supported role");
     }
 }

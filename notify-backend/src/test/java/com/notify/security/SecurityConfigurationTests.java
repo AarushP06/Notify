@@ -9,18 +9,18 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({MeController.class, StatusController.class, SpaFallbackController.class})
-@Import({SecurityConfiguration.class, SecurityConfigurationTests.ProbeController.class})
+@Import({SecurityConfiguration.class, SecurityProbeController.class})
 class SecurityConfigurationTests {
 
     @Autowired
@@ -30,16 +30,68 @@ class SecurityConfigurationTests {
     private JdbcTemplate jdbcTemplate;
 
     @Test
-    void employeeCannotAccessManagerEndpoint() throws Exception {
-        mockMvc.perform(get("/api/manager/probe").with(user("Avery Employee").roles("EMPLOYEE")))
-                .andExpect(status().isForbidden());
+    void employeeCannotAccessManagerEndpoints() throws Exception {
+        for (String path : new String[]{"/api/accounts", "/api/accounts/1", "/api/transfers",
+                "/api/statistics/workload"}) {
+            mockMvc.perform(get(path).with(user("Avery Employee").roles("EMPLOYEE")))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     @Test
-    void managerCanAccessManagerEndpoint() throws Exception {
-        mockMvc.perform(get("/api/manager/probe").with(user("Morgan Manager").roles("MANAGER")))
+    void managerCanAccessManagerEndpoints() throws Exception {
+        for (String path : new String[]{"/api/accounts", "/api/accounts/1", "/api/transfers",
+                "/api/support-tickets"}) {
+            mockMvc.perform(get(path).with(user("Morgan Manager").roles("MANAGER")))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void clientCannotAccessStaffOrManagerEndpoints() throws Exception {
+        for (String path : new String[]{"/api/investigations", "/api/accounts", "/api/accounts/1"}) {
+            mockMvc.perform(get(path).with(user("Casey Client").roles("CLIENT")))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void supportTicketMethodsRequireTheirAssignedRoles() throws Exception {
+        mockMvc.perform(get("/api/support-tickets").with(user("Casey Client").roles("CLIENT")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/support-tickets").with(user("Avery Employee").roles("EMPLOYEE")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/support-tickets/1/replies").with(user("Casey Client").roles("CLIENT")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/support-tickets/1/replies").with(user("Morgan Manager").roles("MANAGER")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void clientCanAccessMeAndSubmitSupportTicket() throws Exception {
+        mockMvc.perform(get("/api/me").with(user("Casey Client").roles("CLIENT")))
                 .andExpect(status().isOk())
-                .andExpect(content().string("manager allowed"));
+                .andExpect(content().json("{\"name\":\"Casey Client\",\"role\":\"CLIENT\"}"));
+        mockMvc.perform(post("/api/support-tickets").with(user("Casey Client").roles("CLIENT")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void employeeCanAccessGeneralStatistics() throws Exception {
+        mockMvc.perform(get("/api/statistics/overview").with(user("Avery Employee").roles("EMPLOYEE")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void managerCanPostWithoutCsrfToken() throws Exception {
+        mockMvc.perform(post("/api/accounts").with(user("Morgan Manager").roles("MANAGER")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void unsupportedRoleGetsForbidden() throws Exception {
+        mockMvc.perform(get("/api/me").with(user("Other User").roles("OTHER")))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -63,9 +115,19 @@ class SecurityConfigurationTests {
     }
 
     @Test
+    void publicObituariesAndClientRegistrationRemainPublic() throws Exception {
+        mockMvc.perform(get("/api/public/obituaries"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/clients/register"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void homePageRemainsPublic() throws Exception {
         mockMvc.perform(get("/"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"));
         mockMvc.perform(get("/index.html"))
                 .andExpect(status().isOk());
     }
@@ -77,13 +139,5 @@ class SecurityConfigurationTests {
         mockMvc.perform(get("/example/client/route"))
                 .andExpect(status().isOk())
                 .andExpect(forwardedUrl("/index.html"));
-    }
-
-    @RestController
-    static class ProbeController {
-        @GetMapping("/api/manager/probe")
-        String manager() {
-            return "manager allowed";
-        }
     }
 }

@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
 import AppShell from './AppShell'
 import { useCurrentUser } from './auth'
 import type { User } from './auth'
