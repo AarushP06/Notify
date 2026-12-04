@@ -55,3 +55,13 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 24px
   .connection-card { padding: 24px; }
   footer { flex-direction: column; gap: 6px; }
 }
+
+/* NTF-4 client account card on the home page */
+.client-card { margin-top: 24px; }
+.client-body { padding: 28px 0 20px; }
+.client-body p { margin: 0; font-size: 14px; color: #56687c; line-height: 1.7; }
+.button-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.button-link { display: inline-block; padding: 12px 19px; border-radius: 6px; background: #ffcf32; color: #102d4f; font-size: 14px; font-weight: 650; text-decoration: none; }
+.button-link:hover { background: #f2bd13; }
+.secondary-button { background: white; border-color: #c5d0dc; }
+.secondary-button:hover:not(:disabled) { background: #f0f3f7; }

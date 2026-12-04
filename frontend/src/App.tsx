@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ClientAccount, ClientAccountUnavailable } from './ClientAccount'
 
 type Connection = 'checking' | 'connected' | 'database-unavailable' | 'unavailable'
 
@@ -21,7 +22,7 @@ const messages: Record<Connection, { title: string; detail: string }> = {
   },
 }
 
-export default function App() {
+export default function App({ registrationEnabled = false }: { registrationEnabled?: boolean }) {
   const [connection, setConnection] = useState<Connection>('checking')
   const [attempt, setAttempt] = useState(0)
 
@@ -105,6 +106,8 @@ export default function App() {
             <span aria-hidden="true"> ↗</span>
           </button>
         </section>
+
+        {registrationEnabled ? <ClientAccount /> : <ClientAccountUnavailable />}
       </main>
 
       <footer>
