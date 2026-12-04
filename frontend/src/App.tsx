@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
 import AppShell from './AppShell'
+import PublicShell from './PublicShell'
 import { useCurrentUser } from './auth'
 import type { User } from './auth'
 
@@ -21,12 +22,20 @@ function ManagerOnly({ user }: { user: User }) {
   return user.role === 'MANAGER' ? <Outlet /> : <Navigate to="/access-denied" replace />
 }
 
-function AppRoutes({ user }: { user: User }) {
-  if (user.role === 'CLIENT') {
+function AppRoutes({ user }: { user: User | null }) {
+  if (!user || user.role === 'CLIENT') {
     return (
       <Routes>
-        <Route path="/" element={<main className="page-content"><PlaceholderPage title="My account" /></main>} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route element={<PublicShell isClient={user?.role === 'CLIENT'} />}>
+          <Route index element={<PlaceholderPage title="Obituaries" />} />
+          <Route path="obituaries/:id" element={<PlaceholderPage title="Obituary details" />} />
+          <Route path="support" element={<PlaceholderPage title="Support" />} />
+          {user ? <Route path="my-account" element={<PlaceholderPage title="My account" />} /> : <>
+            <Route path="sign-in" element={<PlaceholderPage title="Sign in" />} />
+            <Route path="register" element={<PlaceholderPage title="Register" />} />
+          </>}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
       </Routes>
     )
   }
@@ -53,7 +62,6 @@ function AppRoutes({ user }: { user: User }) {
 export default function App() {
   const { state, retry } = useCurrentUser()
   if (state.kind === 'loading') return <div className="standalone-page"><p role="status">Loading your account…</p></div>
-  if (state.kind === 'sign-in') return <div className="standalone-page"><div className="message-card"><h1>Please sign in</h1><p>Sign-in is coming with NTF-21.</p></div></div>
   if (state.kind === 'error') return <div className="standalone-page"><div className="message-card"><h1>Could not load your account</h1><p>Please check your connection and try again.</p><button className="primary-button" type="button" onClick={retry}>Try again</button></div></div>
-  return <BrowserRouter><AppRoutes user={state.user} /></BrowserRouter>
+  return <BrowserRouter><AppRoutes user={state.kind === 'sign-in' ? null : state.user} /></BrowserRouter>
 }

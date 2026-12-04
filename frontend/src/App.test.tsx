@@ -23,26 +23,67 @@ function mockApi(role: 'EMPLOYEE' | 'MANAGER' | 'CLIENT') {
 beforeEach(() => window.history.replaceState({}, '', '/'))
 
 describe('NTF-11 app shell', () => {
-  it('shows a client their My account placeholder', async () => {
+  it('shows a guest the public obituary page and sign-in links', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(401)))
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Obituaries' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in')
+    expect(screen.getByRole('link', { name: 'Register' })).toHaveAttribute('href', '/register')
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
+  })
+
+  it('shows a client the public obituary page and My account link', async () => {
     mockApi('CLIENT')
     render(<App />)
 
-    expect(await screen.findByRole('heading', { name: 'My account' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Obituaries' })).toBeInTheDocument()
     expect(screen.getByText('Coming soon')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'My account' })).toHaveAttribute('href', '/my-account')
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled()
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Register' })).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Investigations' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
   })
 
-  it.each(['/investigations', '/accounts', '/transfers'])('redirects a client from %s to My account', async (path) => {
-    window.history.replaceState({}, '', path)
+  it.each(['guest', 'client'] as const)('redirects a %s from staff routes to Obituaries', async (visitor) => {
+    for (const path of ['/investigations', '/accounts', '/transfers']) {
+      window.history.replaceState({}, '', path)
+      if (visitor === 'client') mockApi('CLIENT')
+      else vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(401)))
+      const view = render(<App />)
+
+      expect(await screen.findByRole('heading', { name: 'Obituaries' })).toBeInTheDocument()
+      expect(window.location.pathname).toBe('/')
+      expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
+  it('opens public placeholder pages', async () => {
+    window.history.replaceState({}, '', '/obituaries/1')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(401)))
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Obituary details' })).toBeInTheDocument()
+
+    cleanup()
+    window.history.replaceState({}, '', '/my-account')
     mockApi('CLIENT')
     render(<App />)
-
     expect(await screen.findByRole('heading', { name: 'My account' })).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/')
-    expect(screen.queryByRole('link', { name: 'Investigations' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['/support', 'Support'],
+    ['/sign-in', 'Sign in'],
+    ['/register', 'Register'],
+  ])('opens the guest placeholder at %s', async (path, title) => {
+    window.history.replaceState({}, '', path)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(401)))
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
   })
 
   it('sends an employee from /accounts to access denied', async () => {
@@ -79,14 +120,6 @@ describe('NTF-11 app shell', () => {
     expect(await screen.findByText('Luc Bergeron')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Users' })).toBeInTheDocument()
     expect(screen.getByText('ADMIN')).toBeInTheDocument()
-  })
-
-  it('shows a sign-in message after /api/me returns 401', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(401)))
-    render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Please sign in' })).toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'My account' })).not.toBeInTheDocument()
   })
 
   it('offers retry after /api/me fails and recovers', async () => {

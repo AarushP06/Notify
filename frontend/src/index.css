@@ -28,6 +28,14 @@ button { font: inherit; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; }
 
 .app-shell { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 100vh; }
+.public-shell { min-height: 100vh; }
+.public-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 64px; padding: 12px 32px; background: var(--card); border-bottom: 1px solid var(--border); }
+.public-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--navy); font-size: 17px; font-weight: 700; text-decoration: none; }
+.public-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.public-nav a, .public-nav button { padding: 8px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font-size: 13px; font-weight: 500; text-decoration: none; }
+.public-nav a:hover, .public-nav a.active { background: var(--page); }
+.public-nav button:disabled { color: var(--muted); cursor: not-allowed; }
+.public-content { max-width: 1200px; margin: 0 auto; }
 .sidebar { background: var(--navy); color: white; display: flex; flex-direction: column; padding: 16px 12px 12px; min-height: 100vh; }
 .brand { display: flex; align-items: center; gap: 10px; margin: 0 8px 12px; padding-bottom: 16px; color: white; font-size: 17px; font-weight: 700; text-decoration: none; }
 .brand-mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--yellow); flex: none; }
@@ -73,6 +81,8 @@ h1 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.35; }
 
 @media (max-width: 680px) {
   .app-shell { display: flex; flex-direction: column; }
+  .public-header { align-items: flex-start; flex-direction: column; gap: 12px; padding: 16px; }
+  .public-nav { margin: 0 -8px; }
   .sidebar { min-height: auto; padding: 12px; }
   .brand { margin-bottom: 0; padding-bottom: 8px; }
   .sidebar-nav { flex-direction: row; gap: 12px; overflow-x: auto; }
