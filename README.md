@@ -322,7 +322,7 @@ Docker daemon. Run Maven tests separately as above.
 
 ## CI/CD pipeline
 
-`.github/workflows/ci-cd.yml` (NTF-28) runs on every push and on pull requests to
+`.github/workflows/ci-cd.yml` (NTF-28) runs on pushes to `main` and on pull requests to
 `main`, using the same commands as above:
 
 1. **Frontend** - `npm ci`, lint, unit tests and build.

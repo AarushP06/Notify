@@ -1,5 +1,5 @@
 # NTF-28 (US-01.2) - Deploy with a CI/CD pipeline
-# Every push and pull request builds the code and runs the automated tests.
+# Every push to main and every pull request to main builds the code and runs the automated tests.
 # The Docker image is only published (deployed) from main, and only when every
 # earlier job succeeded, so a failing test can never be deployed.
 name: CI/CD
