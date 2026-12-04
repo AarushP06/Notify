@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-export type Role = 'EMPLOYEE' | 'MANAGER'
+export type Role = 'EMPLOYEE' | 'MANAGER' | 'CLIENT'
 export type User = { name: string; role: Role }
 type UserState = { kind: 'loading' } | { kind: 'ready'; user: User } | { kind: 'sign-in' } | { kind: 'error' }
 
@@ -8,7 +8,7 @@ function isUser(value: unknown): value is User {
   if (typeof value !== 'object' || value === null) return false
   const candidate = value as Record<string, unknown>
   return typeof candidate.name === 'string' && candidate.name.trim().length > 0 &&
-    (candidate.role === 'EMPLOYEE' || candidate.role === 'MANAGER')
+    (candidate.role === 'EMPLOYEE' || candidate.role === 'MANAGER' || candidate.role === 'CLIENT')
 }
 
 export function useCurrentUser() {

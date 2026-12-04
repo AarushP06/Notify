@@ -22,6 +22,15 @@ function ManagerOnly({ user }: { user: User }) {
 }
 
 function AppRoutes({ user }: { user: User }) {
+  if (user.role === 'CLIENT') {
+    return (
+      <Routes>
+        <Route path="/" element={<main className="page-content"><PlaceholderPage title="My account" /></main>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    )
+  }
+
   return (
     <Routes>
       <Route element={<AppShell user={user} />}>

@@ -9,9 +9,10 @@ function response(status: number, body?: unknown) {
   })
 }
 
-function mockApi(role: 'EMPLOYEE' | 'MANAGER') {
+function mockApi(role: 'EMPLOYEE' | 'MANAGER' | 'CLIENT') {
+  const names = { EMPLOYEE: 'Marie Dubois', MANAGER: 'Luc Bergeron', CLIENT: 'Casey Client' }
   const fetch = vi.fn((url: string) => {
-    if (url === '/api/me') return Promise.resolve(response(200, { name: role === 'MANAGER' ? 'Luc Bergeron' : 'Marie Dubois', role }))
+    if (url === '/api/me') return Promise.resolve(response(200, { name: names[role], role }))
     if (url === '/api/status') return Promise.resolve(response(200, { application: 'UP', database: 'UP' }))
     return Promise.reject(new Error('Unexpected request'))
   })
@@ -22,6 +23,28 @@ function mockApi(role: 'EMPLOYEE' | 'MANAGER') {
 beforeEach(() => window.history.replaceState({}, '', '/'))
 
 describe('NTF-11 app shell', () => {
+  it('shows a client their My account placeholder', async () => {
+    mockApi('CLIENT')
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'My account' })).toBeInTheDocument()
+    expect(screen.getByText('Coming soon')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Investigations' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
+  })
+
+  it.each(['/investigations', '/accounts'])('redirects a client from %s to My account', async (path) => {
+    window.history.replaceState({}, '', path)
+    mockApi('CLIENT')
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'My account' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
+    expect(screen.queryByRole('link', { name: 'Investigations' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
+  })
+
   it('sends an employee from /accounts to access denied', async () => {
     window.history.replaceState({}, '', '/accounts')
     mockApi('EMPLOYEE')
