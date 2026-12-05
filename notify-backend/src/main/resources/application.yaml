@@ -14,6 +14,14 @@ spring:
   jdbc:
     template:
       query-timeout: 2s
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Auth0 tenant, e.g. https://your-tenant.ca.auth0.com/ (trailing slash required).
+          # The placeholder default lets the app start without Auth0; signed-in API calls then fail with 401.
+          issuer-uri: ${AUTH0_ISSUER_URI:https://auth0-not-configured.invalid/}
+          audiences: ${AUTH0_AUDIENCE:https://api.notify.local}
   jpa:
     open-in-view: false
     hibernate:
@@ -24,6 +32,14 @@ spring:
     clean-disabled: true
     validate-migration-naming: true
   web:
+    resources:
+      cache:
+        cachecontrol:
+          # Browsers must revalidate the UI files, so a new build is never hidden by a cached index.html.
+          no-cache: true
+        # Files in the jar all carry the same fixed 1980 timestamp, so Last-Modified would make
+        # browsers keep an old build ("304 Not Modified"). Always serve the current files.
+        use-last-modified: false
     error:
       include-message: never
       include-stacktrace: never
@@ -31,3 +47,13 @@ spring:
 
 server:
   port: 8080
+
+notify:
+  auth0:
+    # Used by registration to create the Auth0 login (public sign-up endpoint, no secret needed).
+    domain: ${AUTH0_DOMAIN:}
+    client-id: ${AUTH0_CLIENT_ID:}
+    connection: Username-Password-Authentication
+    # Custom claim with the user's Notify roles (e.g. ["MANAGER"]), added by an Auth0 Action (NTF-21).
+    # Tokens without it are clients (NTF-4).
+    roles-claim: ${AUTH0_ROLES_CLAIM:https://notify.local/roles}

@@ -25,7 +25,8 @@ Browser :8080 -> Spring Boot :8080 -> PostgreSQL :5432
 - Compose starts two services: `app` (web UI + API) and `db` (PostgreSQL 17).
 - Both services share a private Compose network. Default database ports are not
   published. Only the application's host loopback port is published.
-- Auth0 and GitHub Actions are planned separately.
+- Auth0 handles client logins (NTF-4); the API accepts Auth0 access tokens (JWT).
+- GitHub Actions is planned separately.
 
 There is no separate frontend server in the production stack. Java serves the UI
 and API from the same origin, so the frontend uses relative `/api` URLs. The Vite
@@ -175,6 +176,65 @@ Linux/macOS (uses the container's configured username and database):
 ```sh
 docker compose exec -T db sh -c 'psql --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --set=ON_ERROR_STOP=1 --command="SELECT version, description, success FROM flyway_schema_history;"'
 ```
+
+## Client registration with Auth0 (NTF-4)
+
+A visitor opens **Create account** (`/register`), a page built like the Figma
+"Start / Login – client" screen, and enters first name, last name, email, password
+and an optional phone number. `POST /api/clients/register` (public) validates the
+details, creates the login in Auth0 through the database connection's sign-up
+endpoint (`/dbconnections/signup`, no secret needed), then saves the client account
+in PostgreSQL linked to the Auth0 user ID (`auth0|...`). The visitor then signs in
+on Auth0's login page with the email pre-filled. Signing in loads the account from
+`GET /api/clients/me` (404 means signed in but not a registered client).
+
+Missing or invalid details return HTTP 400 with a `fieldErrors` object, which the
+page shows under each field; no account is created. A password Auth0 rejects or an
+email already in use is shown the same way. If Auth0 cannot be reached the API
+returns 503.
+
+Roles: an Auth0 token is a **CLIENT** unless its `https://notify.local/roles` claim
+(set `AUTH0_ROLES_CLAIM` to change it) lists `EMPLOYEE` or `MANAGER`. NTF-21 adds the
+Auth0 Action that puts staff roles in that claim. A claim with no known role (a typo
+like `MANGER`) gives no access at all (403). A user with several roles is shown with the
+highest one (MANAGER, then EMPLOYEE, then CLIENT).
+
+If the database fails right after Auth0 created the login, the app logs
+`Orphaned Auth0 user auth0|...`. Delete that user in Auth0 (User Management > Users) so
+the person can register again.
+
+Without Auth0 settings the app still starts: the page says registration is not
+configured and signed-in API calls fail. To enable it, create in an Auth0 **dev** tenant:
+
+1. An **API** with identifier e.g. `https://api.notify.local` (the audience).
+   In its Settings, turn on **Allow Offline Access** (refresh tokens keep users
+   signed in across page reloads).
+2. A **Single Page Application**. Under Authentication > Database, the
+   `Username-Password-Authentication` connection must have sign-ups enabled and be
+   enabled for this application. In its URLs tab add `http://localhost:8080` and
+   `http://localhost:5173` (one per entry) to Allowed Callback URLs, Allowed
+   Logout URLs and Allowed Web Origins.
+3. In the application's **API Access** tab, edit the API and click **Grant Access**
+   for user-delegated access. Without it Auth0 answers
+   `Client ... is not authorized to access resource server`.
+
+The team's dev tenant is `notify-team1-dev.ca.auth0.com` (Canada region).
+Ask Adam for access; on localhost Auth0 shows a one-time "Authorize App" consent screen.
+
+Then set in `.env` and rebuild (`docker compose up --build -d`):
+
+| Variable | Use |
+| --- | --- |
+| `AUTH0_DOMAIN` | Tenant host only, e.g. `notify-dev.ca.auth0.com` |
+| `AUTH0_CLIENT_ID` | SPA client ID (public value compiled into the frontend) |
+| `AUTH0_AUDIENCE` | API identifier |
+
+For the Vite dev server, put `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID` and
+`VITE_AUTH0_AUDIENCE` in `frontend/.env.local`. For an IntelliJ backend, set
+`AUTH0_ISSUER_URI=https://<AUTH0_DOMAIN>/` (trailing slash), `AUTH0_AUDIENCE`,
+`AUTH0_DOMAIN` and `AUTH0_CLIENT_ID` (used to create Auth0 logins).
+Until Auth0 is configured, requests carrying a token fail with HTTP 500 because
+the placeholder issuer cannot be reached; requests without a token get 401.
 
 ## Stop, restart and preserve data
 

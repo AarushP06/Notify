@@ -2,7 +2,7 @@ import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-r
 import AppShell from './AppShell'
 import PublicShell from './PublicShell'
 import { useCurrentUser } from './auth'
-import type { User } from './auth'
+import type { GetAccessToken, User } from './auth'
 
 function PlaceholderPage({ title }: { title: string }) {
   return <div className="page-stack"><h1>{title}</h1><div className="content-card"><p>Coming soon</p></div></div>
@@ -18,15 +18,22 @@ function MessagePage({ title, message }: { title: string; message: string }) {
   )
 }
 
+/** NTF-4: client sign-in with Auth0. Absent when Auth0 is not configured. */
+export type ClientAuth = {
+  getAccessToken?: GetAccessToken
+  signIn: () => void
+  signOut: () => void
+}
+
 function ManagerOnly({ user }: { user: User }) {
   return user.role === 'MANAGER' ? <Outlet /> : <Navigate to="/access-denied" replace />
 }
 
-function AppRoutes({ user }: { user: User | null }) {
+function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: ClientAuth }) {
   if (!user || user.role === 'CLIENT') {
     return (
       <Routes>
-        <Route element={<PublicShell isClient={user?.role === 'CLIENT'} />}>
+        <Route element={<PublicShell isClient={user?.role === 'CLIENT'} clientAuth={clientAuth} />}>
           <Route index element={<PlaceholderPage title="Obituaries" />} />
           <Route path="browse" element={<PlaceholderPage title="Browse notices" />} />
           <Route path="newspapers" element={<PlaceholderPage title="Newspapers" />} />
@@ -61,9 +68,9 @@ function AppRoutes({ user }: { user: User | null }) {
   )
 }
 
-export default function App() {
-  const { state, retry } = useCurrentUser()
+export default function App({ clientAuth }: { clientAuth?: ClientAuth }) {
+  const { state, retry } = useCurrentUser(clientAuth?.getAccessToken)
   if (state.kind === 'loading') return <div className="standalone-page"><p role="status">Loading your account…</p></div>
   if (state.kind === 'error') return <div className="standalone-page"><div className="message-card"><h1>Could not load your account</h1><p>Please check your connection and try again.</p><button className="primary-button" type="button" onClick={retry}>Try again</button></div></div>
-  return <BrowserRouter><AppRoutes user={state.kind === 'sign-in' ? null : state.user} /></BrowserRouter>
+  return <BrowserRouter><AppRoutes user={state.kind === 'sign-in' ? null : state.user} clientAuth={clientAuth} /></BrowserRouter>
 }

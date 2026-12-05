@@ -1,0 +1,163 @@
+/*
+ * NTF-4 "Create your client account" page.
+ * Built from the Figma "Start / Login – client" screen (Prototype page, node 321:3381) and the
+ * sign-in error state (node 401:14126). Token names match the Figma variables.
+ */
+.register-page {
+  --brand-navy: #0f1a33;
+  --brand-yellow: #ffc20e;
+  --brand-yellow-hover: #f2b600;
+  --brand-on-yellow: #1a1400;
+  --surface-card: #ffffff;
+  --text-on-dark: #ffffff;
+  --text-primary: #14213d;
+  --text-secondary: #475467;
+  --text-muted: #667085;
+  --text-subtle: #98a2b3;
+  --border-strong: #d0d5dd;
+  --status-info: #2456b8;
+  --status-bad: #c0392b;
+
+  display: flex;
+  min-height: 100vh;
+  font-family: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  color: var(--text-primary);
+  background: var(--surface-card);
+}
+
+.register-page *,
+.register-page *::before,
+.register-page *::after { box-sizing: border-box; }
+
+/* Left panel */
+.register-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 520px;
+  flex-shrink: 0;
+  padding: 48px 56px 40px;
+  background: var(--brand-navy);
+  color: var(--text-on-dark);
+}
+.register-brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.register-brand-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--brand-yellow);
+}
+.register-brand-name { font-size: 18px; font-weight: 700; }
+.register-aside-spacer { flex: 1 0 0; }
+.register-aside h2 { width: 408px; max-width: 100%; margin: 0; font-size: 34px; font-weight: 600; line-height: normal; }
+.register-points { display: flex; flex-direction: column; gap: 20px; margin: 0; padding: 0; list-style: none; }
+.register-points li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; color: var(--text-subtle); }
+.register-points img { flex-shrink: 0; }
+.register-aside-footer { margin: 24px 0 0; font-size: 12px; color: var(--text-subtle); }
+
+/* Right panel and form */
+.register-main {
+  display: flex;
+  flex: 1 0 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 48px 24px;
+  background: var(--surface-card);
+}
+.register-form { display: flex; flex-direction: column; gap: 16px; width: 380px; max-width: 100%; }
+.register-back {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.register-back:hover { text-decoration: underline; }
+.register-form h1 { margin: 0; font-size: 22px; font-weight: 600; line-height: normal; letter-spacing: 0; color: var(--text-primary); }
+.register-subtitle { margin: 0; font-size: 14px; color: var(--text-muted); }
+
+.register-field { display: flex; flex-direction: column; gap: 5px; }
+.register-field label { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.register-optional { font-weight: 400; color: var(--text-muted); }
+.register-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-card);
+}
+.register-input input {
+  flex: 1 0 0;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.register-input input::placeholder { color: var(--text-muted); }
+.register-input input:focus { outline: none; }
+.register-input:focus-within { border-color: var(--brand-navy); box-shadow: 0 0 0 3px rgb(15 26 51 / 12%); }
+.register-input.has-error { border: 1.5px solid var(--status-bad); }
+.register-input.has-error:focus-within { box-shadow: 0 0 0 3px rgb(192 57 43 / 15%); }
+.register-show {
+  margin-right: 4px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--status-info);
+  cursor: pointer;
+}
+.register-show:hover { background: #eef2fb; }
+.register-field-error, .register-form-error { margin: 0; font-size: 13px; font-weight: 500; color: var(--status-bad); }
+.register-hint { margin: 0; font-size: 12px; color: var(--text-muted); }
+
+.register-submit {
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--brand-yellow);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-on-yellow);
+  cursor: pointer;
+}
+.register-submit:hover:not(:disabled) { background: var(--brand-yellow-hover); }
+.register-submit:disabled { opacity: .7; cursor: wait; }
+.register-footnote { margin: 0; font-size: 12px; color: var(--text-muted); }
+.register-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--status-info);
+  text-decoration: none;
+  cursor: pointer;
+}
+.register-link:hover { text-decoration: underline; }
+.register-page a:focus-visible,
+.register-page button:focus-visible { outline: 2px solid var(--status-info); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .register-page { flex-direction: column; }
+  .register-aside { width: 100%; padding: 24px; }
+  .register-aside-spacer, .register-aside h2, .register-points, .register-aside-footer { display: none; }
+  .register-main { align-items: flex-start; padding-top: 32px; }
+}

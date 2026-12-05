@@ -2,9 +2,12 @@ package com.notify.infrastructure;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.notify.security.SecurityConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -16,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(StatusController.class)
+@Import(SecurityConfiguration.class)
 class StatusControllerTests {
 
     @Autowired
@@ -23,6 +27,10 @@ class StatusControllerTests {
 
     @MockitoBean
     private JdbcTemplate jdbcTemplate;
+
+    // Required by the API security configuration; /api/status itself is public.
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
 
     @Test
     void returnsAvailableAfterExecutingDatabaseQuery() throws Exception {

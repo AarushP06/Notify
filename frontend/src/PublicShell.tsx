@@ -1,8 +1,9 @@
 import { NavLink, Outlet } from 'react-router'
 import bellIcon from './assets/icons/bell.svg'
 import searchIcon from './assets/icons/search.svg'
+import type { ClientAuth } from './App'
 
-export default function PublicShell({ isClient }: { isClient: boolean }) {
+export default function PublicShell({ isClient, clientAuth }: { isClient: boolean; clientAuth?: ClientAuth }) {
   return (
     <div className="public-shell">
       <header className="public-header">
@@ -14,6 +15,16 @@ export default function PublicShell({ isClient }: { isClient: boolean }) {
           <div className="public-header-actions">
             <NavLink to="/" className="public-search" aria-label="Search notices"><img src={searchIcon} alt="" /></NavLink>
             <span className="public-language" aria-label="Language: English"><strong>EN</strong><span> / </span>FR</span>
+            {clientAuth && !isClient && (
+              <>
+                {/* /register is its own page (outside the router), so use a plain link. */}
+                <a href="/register" className="public-account-link">Create account</a>
+                <button type="button" className="public-account-link" onClick={clientAuth.signIn}>Client sign in</button>
+              </>
+            )}
+            {clientAuth && isClient && (
+              <button type="button" className="public-account-link" onClick={clientAuth.signOut}>Sign out</button>
+            )}
             {!isClient && <NavLink to="/sign-in" className="public-sign-in">Staff sign in</NavLink>}
           </div>
         </div>

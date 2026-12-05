@@ -3,6 +3,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        VITE_AUTH0_DOMAIN: ${AUTH0_DOMAIN:-}
+        VITE_AUTH0_CLIENT_ID: ${AUTH0_CLIENT_ID:-}
+        VITE_AUTH0_AUDIENCE: ${AUTH0_AUDIENCE:-}
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
     environment:
@@ -11,6 +15,10 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-notify}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      AUTH0_ISSUER_URI: https://${AUTH0_DOMAIN:-auth0-not-configured.invalid}/
+      AUTH0_AUDIENCE: ${AUTH0_AUDIENCE:-https://api.notify.local}
+      AUTH0_DOMAIN: ${AUTH0_DOMAIN:-}
+      AUTH0_CLIENT_ID: ${AUTH0_CLIENT_ID:-}
     depends_on:
       db:
         condition: service_healthy

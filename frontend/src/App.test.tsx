@@ -176,3 +176,55 @@ describe('NTF-11 app shell', () => {
     expect(screen.getByTitle('Sign-out comes with sign-in (NTF-21)')).toBeInTheDocument()
   })
 })
+
+describe('NTF-4 client sign-in with Auth0', () => {
+  function clientAuth(token?: string) {
+    return {
+      getAccessToken: token ? vi.fn().mockResolvedValue(token) : undefined,
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+    }
+  }
+
+  it('offers a visitor Create account and Client sign in', async () => {
+    mockGuestApi()
+    const auth = clientAuth()
+    render(<App clientAuth={auth} />)
+
+    expect(await screen.findByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/register')
+    fireEvent.click(screen.getByRole('button', { name: 'Client sign in' }))
+    expect(auth.signIn).toHaveBeenCalled()
+    expect(screen.getByRole('link', { name: 'Staff sign in' })).toBeInTheDocument()
+  })
+
+  it('loads a signed-in client with their Auth0 token and lets them sign out', async () => {
+    const fetch = mockApi('CLIENT')
+    const auth = clientAuth('client-token')
+    render(<App clientAuth={auth} />)
+
+    expect(await screen.findByRole('heading', { name: 'Obituaries' })).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith('/api/me', expect.objectContaining({
+      headers: { Authorization: 'Bearer client-token' },
+    }))
+    expect(screen.queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(auth.signOut).toHaveBeenCalled()
+  })
+
+  it('treats an expired Auth0 session as a visitor', async () => {
+    const fetch = vi.fn().mockResolvedValue(response(401))
+    vi.stubGlobal('fetch', fetch)
+    const auth = { ...clientAuth(), getAccessToken: vi.fn().mockRejectedValue(new Error('login_required')) }
+    render(<App clientAuth={auth} />)
+
+    expect(await screen.findByRole('button', { name: 'Client sign in' })).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith('/api/me', expect.not.objectContaining({ headers: expect.anything() }))
+  })
+
+  it('hides client sign-in when Auth0 is not configured', async () => {
+    mockGuestApi()
+    render(<App />)
+    expect(await screen.findByRole('link', { name: 'Staff sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument()
+  })
+})

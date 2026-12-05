@@ -1,6 +1,7 @@
 package com.notify.security;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -12,6 +13,8 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
@@ -22,7 +25,10 @@ public class SecurityConfiguration {
 
     @Bean
     @Order(1)
-    SecurityFilterChain apiSecurity(HttpSecurity http, ObjectProvider<DevUser> devUser) throws Exception {
+    SecurityFilterChain apiSecurity(HttpSecurity http, ObjectProvider<DevUser> devUser,
+                                    ObjectProvider<JwtDecoder> auth0Decoder,
+                                    @Value("${notify.auth0.roles-claim:https://notify.local/roles}") String rolesClaim)
+            throws Exception {
         http.securityMatcher("/api/**")
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/status", "/api/public/**").permitAll()
@@ -48,6 +54,15 @@ public class SecurityConfiguration {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable);
 
+        // NTF-4: clients sign in with Auth0 and call the API with an Auth0 access token (JWT).
+        // The role comes from the token's roles claim; without one the user is a CLIENT.
+        // The issuer and audience come from spring.security.oauth2.resourceserver.jwt.*.
+        JwtDecoder decoder = auth0Decoder.getIfAvailable();
+        if (decoder != null) {
+            http.oauth2ResourceServer(resourceServer -> resourceServer
+                    .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                    .jwt(jwt -> jwt.decoder(decoder).jwtAuthenticationConverter(auth0Converter(rolesClaim))));
+        }
         devUser.ifAvailable(user -> http.addFilterBefore(new DevUserFilter(user), AnonymousAuthenticationFilter.class));
         return http.build();
     }
@@ -59,6 +74,12 @@ public class SecurityConfiguration {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .build();
+    }
+
+    private static JwtAuthenticationConverter auth0Converter(String rolesClaim) {
+        var converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(new Auth0RolesConverter(rolesClaim));
+        return converter;
     }
 
     // Prevent Boot from creating its default "user" account and generated password.
