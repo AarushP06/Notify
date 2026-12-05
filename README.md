@@ -193,6 +193,14 @@ page shows under each field; no account is created. A password Auth0 rejects or 
 email already in use is shown the same way. If Auth0 cannot be reached the API
 returns 503.
 
+Roles: an Auth0 token is a **CLIENT** unless its `https://notify.local/roles` claim
+(set `AUTH0_ROLES_CLAIM` to change it) lists `EMPLOYEE` or `MANAGER`. NTF-21 adds the
+Auth0 Action that puts staff roles in that claim.
+
+If the database fails right after Auth0 created the login, the app logs
+`Orphaned Auth0 user auth0|...`. Delete that user in Auth0 (User Management > Users) so
+the person can register again.
+
 Without Auth0 settings the app still starts: the page says registration is not
 configured and signed-in API calls fail. To enable it, create in an Auth0 **dev** tenant:
 

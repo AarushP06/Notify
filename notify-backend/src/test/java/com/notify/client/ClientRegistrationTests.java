@@ -63,10 +63,11 @@ class ClientRegistrationTests {
     private JwtDecoder jwtDecoder;
 
     /** Signs in as the Auth0 user {@code subject}, as the frontend does with an access token. */
-    private RequestPostProcessor signedInAs(String subject) {
+    private RequestPostProcessor signedInAs(String subject, String... roles) {
         String token = "token-for-" + subject.replaceAll("[^A-Za-z0-9]", "-");
-        when(jwtDecoder.decode(token)).thenReturn(Jwt.withTokenValue(token)
-                .header("alg", "RS256").subject(subject).build());
+        var jwt = Jwt.withTokenValue(token).header("alg", "RS256").subject(subject);
+        if (roles.length > 0) jwt.claim("https://notify.local/roles", java.util.List.of(roles));
+        when(jwtDecoder.decode(token)).thenReturn(jwt.build());
         return request -> {
             request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
             return request;
@@ -211,6 +212,16 @@ class ClientRegistrationTests {
                 .andExpect(jsonPath("$.role").value("CLIENT"));
         // Staff-only endpoints stay closed to clients.
         mockMvc.perform(get("/api/investigations").with(signedInAs("auth0|client")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void auth0StaffRoleComesFromTheRolesClaim() throws Exception {
+        mockMvc.perform(get("/api/me").with(signedInAs("auth0|manager", "MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("MANAGER"));
+        // A staff token is not a client.
+        mockMvc.perform(get("/api/clients/me").with(signedInAs("auth0|manager", "MANAGER")))
                 .andExpect(status().isForbidden());
     }
 
