@@ -1,116 +1,69 @@
-import { useEffect, useState } from 'react'
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
+import AppShell from './AppShell'
+import PublicShell from './PublicShell'
+import { useCurrentUser } from './auth'
+import type { User } from './auth'
 
-type Connection = 'checking' | 'connected' | 'database-unavailable' | 'unavailable'
-
-const messages: Record<Connection, { title: string; detail: string }> = {
-  checking: {
-    title: 'Checking connection',
-    detail: 'Connecting to the application and database.',
-  },
-  connected: {
-    title: 'All systems connected',
-    detail: 'The application and database are available.',
-  },
-  'database-unavailable': {
-    title: 'Database unavailable',
-    detail: 'The application is available. The database could not be reached. Please try again.',
-  },
-  unavailable: {
-    title: 'Connection unavailable',
-    detail: 'We could not reach the application. Please try again in a moment.',
-  },
+function PlaceholderPage({ title }: { title: string }) {
+  return <div className="page-stack"><h1>{title}</h1><div className="content-card"><p>Coming soon</p></div></div>
 }
 
-export default function App() {
-  const [connection, setConnection] = useState<Connection>('checking')
-  const [attempt, setAttempt] = useState(0)
+function MessagePage({ title, message }: { title: string; message: string }) {
+  return (
+    <div className="message-card">
+      <h1>{title}</h1>
+      <p>{message}</p>
+      <NavLink className="primary-button" to="/">Back to home</NavLink>
+    </div>
+  )
+}
 
-  useEffect(() => {
-    const controller = new AbortController()
-    let active = true
-    const timeout = window.setTimeout(() => controller.abort(), 5000)
+function ManagerOnly({ user }: { user: User }) {
+  return user.role === 'MANAGER' ? <Outlet /> : <Navigate to="/access-denied" replace />
+}
 
-    async function checkConnection() {
-      try {
-        const response = await fetch('/api/status', {
-          signal: controller.signal,
-          cache: 'no-store',
-        })
-        const data: unknown = await response.json()
-        let next: Connection = 'unavailable'
-        if (typeof data === 'object' && data !== null && 'application' in data && 'database' in data) {
-          if (response.ok && data.application === 'UP' && data.database === 'UP') {
-            next = 'connected'
-          } else if (response.status === 503 && data.application === 'UP' && data.database === 'DOWN') {
-            next = 'database-unavailable'
-          }
-        }
-        if (active) setConnection(next)
-      } catch {
-        if (active) setConnection('unavailable')
-      } finally {
-        window.clearTimeout(timeout)
-      }
-    }
-
-    void checkConnection()
-    return () => {
-      active = false
-      controller.abort()
-      window.clearTimeout(timeout)
-    }
-  }, [attempt])
-
-  const message = messages[connection]
-
-  function retry() {
-    setConnection('checking')
-    setAttempt((value) => value + 1)
+function AppRoutes({ user }: { user: User | null }) {
+  if (!user || user.role === 'CLIENT') {
+    return (
+      <Routes>
+        <Route element={<PublicShell isClient={user?.role === 'CLIENT'} />}>
+          <Route index element={<PlaceholderPage title="Obituaries" />} />
+          <Route path="browse" element={<PlaceholderPage title="Browse notices" />} />
+          <Route path="newspapers" element={<PlaceholderPage title="Newspapers" />} />
+          <Route path="how-it-works" element={<PlaceholderPage title="How it works" />} />
+          <Route path="help" element={<PlaceholderPage title="Help" />} />
+          <Route path="notices/:id" element={<PlaceholderPage title="Notice details" />} />
+          <Route path="sign-in" element={<PlaceholderPage title="Sign in" />} />
+          {['investigations', 'reports', 'statistics', 'support', 'accounts', 'transfers'].map((path) =>
+            <Route key={path} path={path} element={<Navigate to="/" replace />} />)}
+          <Route path="*" element={<MessagePage title="Page not found" message="We couldn't find the page you're looking for." />} />
+        </Route>
+      </Routes>
+    )
   }
 
   return (
-    <div className="app-shell">
-      <header className="site-header">
-        <a className="wordmark" href="/" aria-label="NOTIFY home">
-          <span className="brand-mark" aria-hidden="true">N</span>
-          NOTIFY
-        </a>
-        <span className="environment">Development environment</span>
-      </header>
-
-      <main>
-        <section className="welcome" aria-labelledby="welcome-heading">
-          <p className="eyebrow">A shared foundation</p>
-          <h1 id="welcome-heading">Welcome to NOTIFY<span>.</span></h1>
-          <p className="subtitle">Notification of Obituary &amp; Transfer of Information</p>
-          <p className="introduction">
-            Bringing information together to support thoughtful, informed decisions.
-          </p>
-        </section>
-
-        <section className="connection-card" aria-labelledby="connection-heading">
-          <div className="card-heading">
-            <span className="section-number" aria-hidden="true">01</span>
-            <h2 id="connection-heading">Project connection</h2>
-          </div>
-          <div className="connection-result" role="status" aria-live="polite">
-            <span className={`status-dot ${connection}`} aria-hidden="true" />
-            <div>
-              <h3>{message.title}</h3>
-              <p>{message.detail}</p>
-            </div>
-          </div>
-          <button type="button" onClick={retry} disabled={connection === 'checking'}>
-            {connection === 'checking' ? 'Checking…' : 'Check again'}
-            <span aria-hidden="true"> ↗</span>
-          </button>
-        </section>
-      </main>
-
-      <footer>
-        <span>NOTIFY · Team 1</span>
-        <span>Champlain College Saint-Lambert · External Client Project</span>
-      </footer>
-    </div>
+    <Routes>
+      <Route element={<AppShell user={user} />}>
+        <Route index element={<PlaceholderPage title="Home" />} />
+        <Route path="investigations" element={<PlaceholderPage title="Investigations" />} />
+        <Route path="reports" element={<PlaceholderPage title="Reports" />} />
+        <Route path="statistics" element={<PlaceholderPage title="Statistics" />} />
+        <Route path="support" element={<PlaceholderPage title="Support" />} />
+        <Route element={<ManagerOnly user={user} />}>
+          <Route path="accounts" element={<PlaceholderPage title="Accounts" />} />
+          <Route path="transfers" element={<PlaceholderPage title="Transfers" />} />
+        </Route>
+        <Route path="access-denied" element={<MessagePage title="Access denied" message="You don't have permission to view this page." />} />
+        <Route path="*" element={<MessagePage title="Page not found" message="We couldn't find the page you're looking for." />} />
+      </Route>
+    </Routes>
   )
+}
+
+export default function App() {
+  const { state, retry } = useCurrentUser()
+  if (state.kind === 'loading') return <div className="standalone-page"><p role="status">Loading your account…</p></div>
+  if (state.kind === 'error') return <div className="standalone-page"><div className="message-card"><h1>Could not load your account</h1><p>Please check your connection and try again.</p><button className="primary-button" type="button" onClick={retry}>Try again</button></div></div>
+  return <BrowserRouter><AppRoutes user={state.kind === 'sign-in' ? null : state.user} /></BrowserRouter>
 }

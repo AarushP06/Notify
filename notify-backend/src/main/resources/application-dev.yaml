@@ -1,0 +1,4 @@
+notify:
+  dev-user:
+    name: ${NOTIFY_DEV_USER_NAME:Development User}
+    role: ${NOTIFY_DEV_USER_ROLE:EMPLOYEE}
