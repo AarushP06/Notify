@@ -195,7 +195,9 @@ returns 503.
 
 Roles: an Auth0 token is a **CLIENT** unless its `https://notify.local/roles` claim
 (set `AUTH0_ROLES_CLAIM` to change it) lists `EMPLOYEE` or `MANAGER`. NTF-21 adds the
-Auth0 Action that puts staff roles in that claim.
+Auth0 Action that puts staff roles in that claim. A claim with no known role (a typo
+like `MANGER`) gives no access at all (403). A user with several roles is shown with the
+highest one (MANAGER, then EMPLOYEE, then CLIENT).
 
 If the database fails right after Auth0 created the login, the app logs
 `Orphaned Auth0 user auth0|...`. Delete that user in Auth0 (User Management > Users) so

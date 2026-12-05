@@ -33,8 +33,9 @@ class Auth0RolesConverterTests {
     }
 
     @Test
-    void unknownRolesFallBackToClient() {
-        assertThat(rolesOf(token().claim(CLAIM, List.of("ADMIN")).build())).containsExactly("ROLE_CLIENT");
-        assertThat(rolesOf(token().claim(CLAIM, List.of()).build())).containsExactly("ROLE_CLIENT");
+    void rolesClaimWithoutAKnownRoleGivesNoRole() {
+        assertThat(rolesOf(token().claim(CLAIM, List.of("MANGER")).build())).isEmpty();
+        assertThat(rolesOf(token().claim(CLAIM, List.of()).build())).isEmpty();
+        assertThat(rolesOf(token().claim(CLAIM, List.of("MANGER", "EMPLOYEE")).build())).containsExactly("ROLE_EMPLOYEE");
     }
 }

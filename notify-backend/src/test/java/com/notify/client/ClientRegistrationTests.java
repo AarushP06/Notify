@@ -223,6 +223,11 @@ class ClientRegistrationTests {
         // A staff token is not a client.
         mockMvc.perform(get("/api/clients/me").with(signedInAs("auth0|manager", "MANAGER")))
                 .andExpect(status().isForbidden());
+        // A misspelled role gives no access at all, not client access.
+        mockMvc.perform(get("/api/me").with(signedInAs("auth0|typo", "MANGER")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/clients/me").with(signedInAs("auth0|typo", "MANGER")))
+                .andExpect(status().isForbidden());
     }
 
     @Test
