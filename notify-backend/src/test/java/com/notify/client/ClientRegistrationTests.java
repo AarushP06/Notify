@@ -8,9 +8,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -21,7 +25,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -30,7 +33,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * NTF-4 acceptance criteria against a real PostgreSQL database. Auth0 is replaced by a mock
- * {@link IdentityProvider}; sign-in is simulated with a JWT whose "sub" is the created user ID.
+ * {@link IdentityProvider}; sign-in sends a bearer token that the mock {@link JwtDecoder} turns into
+ * an Auth0 JWT whose "sub" is the created user ID (the real security rules and role mapping apply).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -54,6 +58,20 @@ class ClientRegistrationTests {
 
     @MockitoBean
     private IdentityProvider identityProvider;
+
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
+
+    /** Signs in as the Auth0 user {@code subject}, as the frontend does with an access token. */
+    private RequestPostProcessor signedInAs(String subject) {
+        String token = "token-for-" + subject.replaceAll("[^A-Za-z0-9]", "-");
+        when(jwtDecoder.decode(token)).thenReturn(Jwt.withTokenValue(token)
+                .header("alg", "RS256").subject(subject).build());
+        return request -> {
+            request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+            return request;
+        };
+    }
 
     @BeforeEach
     void emptyClientAccounts() {
@@ -82,7 +100,7 @@ class ClientRegistrationTests {
         assertThat(repository.findByAuthSubject("auth0|new-client")).isPresent();
 
         // The visitor signs in with Auth0 and Notify finds their account.
-        mockMvc.perform(get("/api/clients/me").with(jwt().jwt(token -> token.subject("auth0|new-client"))))
+        mockMvc.perform(get("/api/clients/me").with(signedInAs("auth0|new-client")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("Alex"));
     }
@@ -176,13 +194,24 @@ class ClientRegistrationTests {
 
     @Test
     void signedInUserWithoutAnAccountGetsNotFound() throws Exception {
-        mockMvc.perform(get("/api/clients/me").with(jwt().jwt(token -> token.subject("auth0|not-registered"))))
+        mockMvc.perform(get("/api/clients/me").with(signedInAs("auth0|not-registered")))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void accountLookupRequiresSignIn() throws Exception {
         mockMvc.perform(get("/api/clients/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void auth0SignInIsAClient() throws Exception {
+        mockMvc.perform(get("/api/me").with(signedInAs("auth0|client")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("auth0|client"))
+                .andExpect(jsonPath("$.role").value("CLIENT"));
+        // Staff-only endpoints stay closed to clients.
+        mockMvc.perform(get("/api/investigations").with(signedInAs("auth0|client")))
+                .andExpect(status().isForbidden());
     }
 
     @Test

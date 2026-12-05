@@ -3,11 +3,11 @@ package com.notify.infrastructure;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
-/** Pages handled by the React app; Spring serves index.html and React shows the page. */
 @Controller
-public class SpaRoutesController {
+public class SpaFallbackController {
 
-    @GetMapping("/register")
+    // Client routes are served by React. API, assets, and file requests retain their own handling.
+    @GetMapping({"/{path:^(?!api$|assets$)[^.]+$}", "/{path:^(?!api$|assets$)[^.]+$}/**"})
     public String forwardToIndex() {
         return "forward:/index.html";
     }

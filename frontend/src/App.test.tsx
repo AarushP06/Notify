@@ -1,58 +1,230 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
-function mockResponse(status: number, body: unknown) {
-  return new Response(JSON.stringify(body), {
+function response(status: number, body?: unknown) {
+  return new Response(body === undefined ? null : JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
 }
 
-describe('project connection', () => {
-  it('shows loading while the request is pending', () => {
-    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+function mockApi(role: 'EMPLOYEE' | 'MANAGER' | 'CLIENT') {
+  const names = { EMPLOYEE: 'Marie Dubois', MANAGER: 'Luc Bergeron', CLIENT: 'Casey Client' }
+  const fetch = vi.fn((url: string) => {
+    if (url === '/api/me') return Promise.resolve(response(200, { name: names[role], role }))
+    if (url === '/api/status') return Promise.resolve(response(200, { application: 'UP', database: 'UP' }))
+    return Promise.reject(new Error('Unexpected request'))
+  })
+  vi.stubGlobal('fetch', fetch)
+  return fetch
+}
+
+function mockGuestApi() {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(401)))
+}
+
+beforeEach(() => window.history.replaceState({}, '', '/'))
+
+describe('NTF-11 app shell', () => {
+  it('shows a guest the public site and Staff sign in', async () => {
+    mockGuestApi()
     render(<App />)
-    expect(screen.getByRole('status')).toHaveTextContent('Checking connection')
-    expect(screen.getByRole('button')).toBeDisabled()
+
+    expect(await screen.findByRole('heading', { name: 'Obituaries' })).toBeInTheDocument()
+    const nav = within(screen.getByRole('navigation', { name: 'Public navigation' }))
+    expect(nav.getByRole('link', { name: 'Find a notice' })).toHaveAttribute('href', '/')
+    expect(nav.getByRole('link', { name: 'Browse notices' })).toHaveAttribute('href', '/browse')
+    expect(screen.getByRole('link', { name: 'Staff sign in' })).toHaveAttribute('href', '/sign-in')
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
   })
 
-  it('calls the relative API and reports a verified connection', async () => {
-    const fetch = vi.fn().mockResolvedValue(mockResponse(200, { application: 'UP', database: 'UP' }))
-    vi.stubGlobal('fetch', fetch)
+  it('shows a client the same public site without a staff menu', async () => {
+    mockApi('CLIENT')
     render(<App />)
-    expect(await screen.findByText('All systems connected')).toBeInTheDocument()
-    expect(fetch).toHaveBeenCalledWith('/api/status', expect.objectContaining({ cache: 'no-store' }))
+
+    expect(await screen.findByRole('heading', { name: 'Obituaries' })).toBeInTheDocument()
+    const nav = within(screen.getByRole('navigation', { name: 'Public navigation' }))
+    expect(nav.getByRole('link', { name: 'Find a notice' })).toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Browse notices' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Staff sign in' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'My account' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Investigations' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
   })
 
-  it('distinguishes an unavailable database', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse(503, { application: 'UP', database: 'DOWN' })))
-    render(<App />)
-    expect(await screen.findByText('Database unavailable')).toBeInTheDocument()
+  it.each(['guest', 'client'] as const)('redirects a %s from staff routes to Obituaries', async (visitor) => {
+    for (const path of ['/investigations', '/reports', '/statistics', '/support', '/accounts', '/transfers']) {
+      window.history.replaceState({}, '', path)
+      if (visitor === 'client') mockApi('CLIENT')
+      else mockGuestApi()
+      const view = render(<App />)
+
+      expect(await screen.findByRole('heading', { name: 'Obituaries' })).toBeInTheDocument()
+      expect(window.location.pathname).toBe('/')
+      expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
+      view.unmount()
+    }
   })
 
-  it('handles an unavailable backend and allows retry', async () => {
+  it.each([
+    ['/browse', 'Browse notices'],
+    ['/newspapers', 'Newspapers'],
+    ['/how-it-works', 'How it works'],
+    ['/help', 'Help'],
+    ['/notices/1', 'Notice details'],
+    ['/sign-in', 'Sign in'],
+  ])('opens the guest placeholder at %s', async (path, title) => {
+    window.history.replaceState({}, '', path)
+    mockGuestApi()
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: title, level: 1 })).toBeInTheDocument()
+  })
+
+  it('shows Page not found inside the public shell for an unknown path', async () => {
+    window.history.replaceState({}, '', '/not-a-page')
+    mockGuestApi()
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Public navigation' })).toBeInTheDocument()
+  })
+
+  it('sends an employee from /accounts to access denied', async () => {
+    window.history.replaceState({}, '', '/accounts')
+    mockApi('EMPLOYEE')
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/access-denied')
+    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/')
+  })
+
+  it('lets a manager open /accounts', async () => {
+    window.history.replaceState({}, '', '/accounts')
+    mockApi('MANAGER')
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+    expect(screen.getByText('Coming soon')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Accounts' })).toHaveClass('active')
+  })
+
+  it('shows Accounts in the manager menu only', async () => {
+    mockApi('EMPLOYEE')
+    render(<App />)
+    expect(await screen.findByText('Marie Dubois')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Accounts' })).not.toBeInTheDocument()
+    expect(screen.getByText('INSIGHTS')).toBeInTheDocument()
+
+    cleanup()
+    mockApi('MANAGER')
+    render(<App />)
+    expect(await screen.findByText('Luc Bergeron')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Accounts' })).toBeInTheDocument()
+    expect(screen.getByText('ADMIN')).toBeInTheDocument()
+  })
+
+  it('offers retry after /api/me fails and recovers', async () => {
     const fetch = vi.fn()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce(mockResponse(200, { application: 'UP', database: 'UP' }))
+      .mockRejectedValueOnce(new TypeError('Network error'))
+      .mockResolvedValueOnce(response(200, { name: 'Marie Dubois', role: 'EMPLOYEE' }))
+      .mockResolvedValue(response(200, { application: 'UP', database: 'UP' }))
     vi.stubGlobal('fetch', fetch)
     render(<App />)
-    expect(await screen.findByText('Connection unavailable')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /check again/i }))
-    expect(await screen.findByText('All systems connected')).toBeInTheDocument()
-    expect(fetch).toHaveBeenCalledTimes(2)
+
+    expect(await screen.findByRole('heading', { name: 'Could not load your account' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
   })
 
-  it('rejects an unexpected API response', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockResponse(200, { message: 'unrelated service' })))
+  it('shows the retry state for a /api/me server error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(500)))
     render(<App />)
-    expect(await screen.findByText('Connection unavailable')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Could not load your account' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
-  it('handles a server error without rendering its contents', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('Internal details', { status: 500 })))
+  it('stops waiting when /api/me times out', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('fetch', vi.fn((_url: string, options: RequestInit) => new Promise((_resolve, reject) => {
+        options.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+      })))
+      render(<App />)
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      expect(screen.getByRole('heading', { name: 'Could not load your account' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows page not found for an unknown path', async () => {
+    window.history.replaceState({}, '', '/does-not-exist')
+    mockApi('EMPLOYEE')
     render(<App />)
-    expect(await screen.findByText('Connection unavailable')).toBeInTheDocument()
-    expect(screen.queryByText('Internal details')).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+  })
+
+  it('keeps the status check and disabled sign-out control', async () => {
+    const fetch = mockApi('EMPLOYEE')
+    render(<App />)
+    expect(await screen.findByText('System connected')).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith('/api/status', expect.objectContaining({ cache: 'no-store' }))
+    expect(screen.getByRole('button', { name: /sign out/i })).toBeDisabled()
+    expect(screen.getByTitle('Sign-out comes with sign-in (NTF-21)')).toBeInTheDocument()
+  })
+})
+
+describe('NTF-4 client sign-in with Auth0', () => {
+  function clientAuth(token?: string) {
+    return {
+      getAccessToken: token ? vi.fn().mockResolvedValue(token) : undefined,
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+    }
+  }
+
+  it('offers a visitor Create account and Client sign in', async () => {
+    mockGuestApi()
+    const auth = clientAuth()
+    render(<App clientAuth={auth} />)
+
+    expect(await screen.findByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/register')
+    fireEvent.click(screen.getByRole('button', { name: 'Client sign in' }))
+    expect(auth.signIn).toHaveBeenCalled()
+    expect(screen.getByRole('link', { name: 'Staff sign in' })).toBeInTheDocument()
+  })
+
+  it('loads a signed-in client with their Auth0 token and lets them sign out', async () => {
+    const fetch = mockApi('CLIENT')
+    const auth = clientAuth('client-token')
+    render(<App clientAuth={auth} />)
+
+    expect(await screen.findByRole('heading', { name: 'Obituaries' })).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith('/api/me', expect.objectContaining({
+      headers: { Authorization: 'Bearer client-token' },
+    }))
+    expect(screen.queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(auth.signOut).toHaveBeenCalled()
+  })
+
+  it('treats an expired Auth0 session as a visitor', async () => {
+    const fetch = vi.fn().mockResolvedValue(response(401))
+    vi.stubGlobal('fetch', fetch)
+    const auth = { ...clientAuth(), getAccessToken: vi.fn().mockRejectedValue(new Error('login_required')) }
+    render(<App clientAuth={auth} />)
+
+    expect(await screen.findByRole('button', { name: 'Client sign in' })).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith('/api/me', expect.not.objectContaining({ headers: expect.anything() }))
+  })
+
+  it('hides client sign-in when Auth0 is not configured', async () => {
+    mockGuestApi()
+    render(<App />)
+    expect(await screen.findByRole('link', { name: 'Staff sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument()
   })
 })

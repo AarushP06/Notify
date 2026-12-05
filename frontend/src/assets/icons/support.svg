@@ -1,0 +1,7 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="icon">
+<path id="Icon path" d="M14 8C14 11.3137 11.3137 14 8 14C4.68629 14 2 11.3137 2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8Z" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke="#9AA7C7"/>
+<path id="Icon path_2" d="M10.3333 8C10.3333 9.28866 9.28866 10.3333 8 10.3333C6.71134 10.3333 5.66667 9.28866 5.66667 8C5.66667 6.71134 6.71134 5.66667 8 5.66667C9.28866 5.66667 10.3333 6.71134 10.3333 8Z" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke="#9AA7C7"/>
+<path id="Icon path_3" d="M3.73333 3.73333L6.33333 6.33333M9.66667 9.66667L12.2667 12.2667M12.2667 3.73333L9.66667 6.33333M6.33333 9.66667L3.73333 12.2667" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke="#9AA7C7"/>
+</g>
+</svg>
