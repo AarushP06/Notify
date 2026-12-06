@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
 import AppShell from './AppShell'
 import PublicShell from './PublicShell'
+import StatisticsPage from './StatisticsPage'
 import { useCurrentUser } from './auth'
 import type { GetAccessToken, User } from './auth'
 
@@ -55,7 +56,7 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         <Route index element={<PlaceholderPage title="Home" />} />
         <Route path="investigations" element={<PlaceholderPage title="Investigations" />} />
         <Route path="reports" element={<PlaceholderPage title="Reports" />} />
-        <Route path="statistics" element={<PlaceholderPage title="Statistics" />} />
+        <Route path="statistics" element={<StatisticsPage user={user} getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="support" element={<PlaceholderPage title="Support" />} />
         <Route element={<ManagerOnly user={user} />}>
           <Route path="accounts" element={<PlaceholderPage title="Accounts" />} />

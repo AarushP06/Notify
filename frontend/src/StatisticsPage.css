@@ -1,0 +1,24 @@
+.statistics-page { display: flex; flex-direction: column; gap: 18px; max-width: 1200px; }
+.statistics-heading { display: flex; flex-direction: column; gap: 2px; }
+.statistics-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.statistics-badge { padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+.statistics-badge.employee { background: #fff4cc; color: #8a5a00; }
+.statistics-badge.manager { background: #e8eefb; color: #2456b8; }
+.statistics-updated { margin: 0; color: var(--muted); font-size: 13px; }
+.statistics-periods { display: inline-flex; align-self: flex-start; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; background: var(--card); }
+.statistics-periods button { padding: 7px 11px; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 500; }
+.statistics-periods button + button { border-left: 1px solid var(--border); }
+.statistics-periods button.active { background: var(--navy); color: var(--card); font-weight: 600; }
+.statistics-feedback { margin: 10px 0; color: var(--muted); font-size: 14px; }
+.statistics-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.statistics-card { display: flex; flex-direction: column; gap: 16px; min-height: 130px; padding: 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.statistics-card h2 { margin: 0; color: var(--text); font-size: 13px; font-weight: 500; }
+.statistics-card strong { color: var(--navy); font-size: 28px; font-weight: 600; line-height: 1; }
+.statistics-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 300px; text-align: center; }
+.statistics-empty-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #f0f2f6; }
+.statistics-empty-icon img { display: block; width: 22px; height: 22px; }
+.statistics-empty h2, .statistics-error h2 { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; }
+.statistics-empty p { max-width: 360px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.statistics-error { min-height: auto; }
+.statistics-error p { margin: 10px 0 20px; color: var(--muted); font-size: 14px; }
+@media (max-width: 760px) { .statistics-cards { grid-template-columns: 1fr; } .statistics-empty { min-height: 240px; } }

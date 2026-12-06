@@ -126,6 +126,26 @@ describe('NTF-11 app shell', () => {
     expect(screen.getByText('ADMIN')).toBeInTheDocument()
   })
 
+  it('passes the loaded staff role into the statistics dashboard', async () => {
+    window.history.replaceState({}, '', '/statistics')
+    const fetch = vi.fn((url: string) => {
+      if (url === '/api/me') return Promise.resolve(response(200, { name: 'Marie Dubois', role: 'EMPLOYEE' }))
+      if (url === '/api/status') return Promise.resolve(response(200, { application: 'UP', database: 'UP' }))
+      if (url === '/api/statistics/overview?period=30d') return Promise.resolve(response(200, {
+        collectedNotices: 5, candidateMatches: 2, openInvestigations: 1,
+        lastUpdated: '2026-12-05', hasData: true,
+      }))
+      return Promise.reject(new Error('Unexpected request'))
+    })
+    vi.stubGlobal('fetch', fetch)
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'My statistics' })).toBeInTheDocument()
+    expect(await screen.findByText('Employee view')).toBeInTheDocument()
+    expect(await screen.findByText('5')).toBeInTheDocument()
+    expect(fetch.mock.calls.filter(([url]) => url === '/api/me')).toHaveLength(1)
+  })
+
   it('offers retry after /api/me fails and recovers', async () => {
     const fetch = vi.fn()
       .mockRejectedValueOnce(new TypeError('Network error'))
