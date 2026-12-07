@@ -1,0 +1,87 @@
+package com.notify.statistics;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class StatisticsSourceTests {
+    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
+            .withUserConfiguration(MockStatisticsRepository.class, EmptyStatisticsRepository.class,
+                    StatisticsTimeConfiguration.class);
+
+    @Test
+    void mockIsTheDefaultSourceAndHasFixedTotalsForEachPeriod() {
+        contextRunner.run(context -> {
+            assertThat(context.getBean(Clock.class).getZone()).isEqualTo(ZoneId.of("America/Toronto"));
+            assertThat(context).hasSingleBean(StatisticsRepository.class);
+            assertThat(context.getBean(StatisticsRepository.class)).isInstanceOf(MockStatisticsRepository.class);
+            var repository = context.getBean(StatisticsRepository.class);
+            assertMockPeriod(repository.overview(Period.SEVEN_DAYS), 42, 9, 4, 3.6,
+                    36, 7, 3, 4.1, 7, 1);
+            assertMockPeriod(repository.overview(Period.THIRTY_DAYS), 186, 38, 15, 3.8,
+                    172, 31, 12, 4.3, 15, 2);
+            assertMockPeriod(repository.overview(Period.NINETY_DAYS), 540, 112, 27, 3.9,
+                    512, 101, 25, 4.2, 13, 7);
+            assertThat(repository.overview(Period.THIRTY_DAYS))
+                    .isEqualTo(repository.overview(Period.THIRTY_DAYS));
+        });
+    }
+
+    @Test
+    void torontoDateDoesNotRollOverAtUtcMidnight() {
+        var instant = Instant.parse("2026-12-07T00:30:00Z");
+        contextRunner.withBean(Clock.class, () -> Clock.fixed(instant, ZoneId.of("America/Toronto")))
+                .run(context -> {
+                    var counts = context.getBean(StatisticsRepository.class).overview(Period.SEVEN_DAYS);
+                    assertThat(counts.lastUpdated()).isEqualTo(LocalDate.of(2026, 12, 6));
+                    assertThat(counts.series().getLast().date()).isEqualTo(LocalDate.of(2026, 12, 6));
+                });
+    }
+
+    @Test
+    void emptySourceHasNoDataAndIsNotSample() {
+        contextRunner.withPropertyValues("notify.statistics.source=empty").run(context -> {
+            assertThat(context).hasSingleBean(StatisticsRepository.class);
+            assertThat(context.getBean(StatisticsRepository.class)).isInstanceOf(EmptyStatisticsRepository.class);
+            for (Period period : Period.values()) {
+                assertThat(context.getBean(StatisticsRepository.class).overview(period))
+                        .isEqualTo(new StatisticsRepository.Counts(0, 0, 0, null,
+                                null, null, null, null, List.of(), null, false));
+            }
+        });
+    }
+
+    private static void assertMockPeriod(StatisticsRepository.Counts counts, long notices, long matches,
+                                         long open, double avgDays, long previousNotices, long previousMatches,
+                                         long previousOpen, double previousAvgDays, int points, int stepDays) {
+        assertThat(counts.collectedNotices()).isEqualTo(notices);
+        assertThat(counts.candidateMatches()).isEqualTo(matches);
+        assertThat(counts.openInvestigations()).isEqualTo(open);
+        assertThat(counts.avgDaysToClose()).isEqualTo(avgDays);
+        assertThat(counts.previousCollectedNotices()).isEqualTo(previousNotices);
+        assertThat(counts.previousCandidateMatches()).isEqualTo(previousMatches);
+        assertThat(counts.previousOpenInvestigations()).isEqualTo(previousOpen);
+        assertThat(counts.previousAvgDaysToClose()).isEqualTo(previousAvgDays);
+        assertThat(counts.lastUpdated()).isEqualTo(LocalDate.now(ZoneId.of("America/Toronto")));
+        assertThat(counts.sample()).isTrue();
+        assertThat(counts.series()).hasSize(points);
+        assertThat(counts.series()).extracting(StatisticsRepository.Point::date)
+                .isSorted().doesNotHaveDuplicates();
+        assertThat(counts.series().getLast().date()).isEqualTo(counts.lastUpdated());
+        for (int index = 1; index < points; index++) {
+            assertThat(ChronoUnit.DAYS.between(counts.series().get(index - 1).date(),
+                    counts.series().get(index).date())).isEqualTo(stepDays);
+        }
+        assertThat(counts.series().stream().mapToLong(StatisticsRepository.Point::notices).sum()).isEqualTo(notices);
+        assertThat(counts.series().stream().mapToLong(StatisticsRepository.Point::matches).sum()).isEqualTo(matches);
+        assertThat(counts.series().stream().map(StatisticsRepository.Point::notices).distinct().count())
+                .isGreaterThan(2);
+    }
+}

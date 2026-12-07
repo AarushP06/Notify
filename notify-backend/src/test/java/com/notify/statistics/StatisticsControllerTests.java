@@ -2,6 +2,7 @@ package com.notify.statistics;
 
 import com.notify.security.SecurityConfiguration;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -28,7 +29,7 @@ class StatisticsControllerTests {
     @Test
     void employeeSeesTotalsAndLastUpdatedForDefaultPeriod() throws Exception {
         when(repository.overview(Period.THIRTY_DAYS))
-                .thenReturn(new StatisticsRepository.Counts(42, 9, 3, LocalDate.of(2026, 12, 5)));
+                .thenReturn(sampleCounts(42, 9, 3, LocalDate.of(2026, 12, 5)));
 
         mockMvc.perform(get("/api/statistics/overview").with(user("Avery").roles("EMPLOYEE")))
                 .andExpect(status().isOk())
@@ -36,16 +37,25 @@ class StatisticsControllerTests {
                 .andExpect(jsonPath("$.candidateMatches").value(9))
                 .andExpect(jsonPath("$.openInvestigations").value(3))
                 .andExpect(jsonPath("$.lastUpdated").value("2026-12-05"))
-                .andExpect(jsonPath("$.hasData").value(true));
+                .andExpect(jsonPath("$.avgDaysToClose").value(3.8))
+                .andExpect(jsonPath("$.previousCollectedNotices").value(40))
+                .andExpect(jsonPath("$.previousCandidateMatches").value(8))
+                .andExpect(jsonPath("$.previousOpenInvestigations").value(2))
+                .andExpect(jsonPath("$.previousAvgDaysToClose").value(4.3))
+                .andExpect(jsonPath("$.series[0].date").value("2026-12-05"))
+                .andExpect(jsonPath("$.series[0].notices").value(42))
+                .andExpect(jsonPath("$.series[0].matches").value(9))
+                .andExpect(jsonPath("$.hasData").value(true))
+                .andExpect(jsonPath("$.sample").value(true));
         verify(repository).overview(Period.THIRTY_DAYS);
     }
 
     @Test
     void managerCanSelectSevenOrNinetyDays() throws Exception {
         when(repository.overview(Period.SEVEN_DAYS))
-                .thenReturn(new StatisticsRepository.Counts(2, 1, 0, LocalDate.of(2026, 12, 6)));
+                .thenReturn(sampleCounts(2, 1, 0, LocalDate.of(2026, 12, 6)));
         when(repository.overview(Period.NINETY_DAYS))
-                .thenReturn(new StatisticsRepository.Counts(20, 4, 1, LocalDate.of(2026, 12, 6)));
+                .thenReturn(sampleCounts(20, 4, 1, LocalDate.of(2026, 12, 6)));
         mockMvc.perform(get("/api/statistics/overview?period=7d").with(user("Morgan").roles("MANAGER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.collectedNotices").value(2));
@@ -74,20 +84,36 @@ class StatisticsControllerTests {
     @Test
     void noCollectedNoticesMeansNoData() throws Exception {
         when(repository.overview(Period.THIRTY_DAYS))
-                .thenReturn(new StatisticsRepository.Counts(0, 0, 0, null));
+                .thenReturn(emptyCounts());
         mockMvc.perform(get("/api/statistics/overview").with(user("Avery").roles("EMPLOYEE")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.collectedNotices").value(0))
                 .andExpect(jsonPath("$.candidateMatches").value(0))
                 .andExpect(jsonPath("$.openInvestigations").value(0))
                 .andExpect(jsonPath("$.lastUpdated").value(org.hamcrest.Matchers.nullValue()))
-                .andExpect(jsonPath("$.hasData").value(false));
+                .andExpect(jsonPath("$.avgDaysToClose").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.previousCollectedNotices").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.previousCandidateMatches").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.previousOpenInvestigations").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.previousAvgDaysToClose").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.series").isEmpty())
+                .andExpect(jsonPath("$.hasData").value(false))
+                .andExpect(jsonPath("$.sample").value(false));
     }
 
     @Test
     void temporaryRepositoryReturnsZeroUntilE02AndE03() {
         var counts = new EmptyStatisticsRepository().overview(Period.THIRTY_DAYS);
         org.assertj.core.api.Assertions.assertThat(counts)
-                .isEqualTo(new StatisticsRepository.Counts(0, 0, 0, null));
+                .isEqualTo(emptyCounts());
+    }
+
+    private static StatisticsRepository.Counts sampleCounts(long notices, long matches, long open, LocalDate date) {
+        return new StatisticsRepository.Counts(notices, matches, open, 3.8,
+                40L, 8L, 2L, 4.3, List.of(new StatisticsRepository.Point(date, notices, matches)), date, true);
+    }
+
+    private static StatisticsRepository.Counts emptyCounts() {
+        return new StatisticsRepository.Counts(0, 0, 0, null, null, null, null, null, List.of(), null, false);
     }
 }

@@ -1,6 +1,7 @@
 package com.notify.statistics;
 
 import java.time.LocalDate;
+import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,10 +29,16 @@ public class StatisticsController {
         var counts = repository.overview(selected);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(new OverviewResponse(counts.collectedNotices(), counts.candidateMatches(),
-                        counts.openInvestigations(), counts.lastUpdated(), counts.collectedNotices() > 0));
+                        counts.openInvestigations(), counts.avgDaysToClose(), counts.previousCollectedNotices(),
+                        counts.previousCandidateMatches(), counts.previousOpenInvestigations(),
+                        counts.previousAvgDaysToClose(), counts.series(), counts.lastUpdated(),
+                        counts.collectedNotices() > 0, counts.sample()));
     }
 
     public record OverviewResponse(long collectedNotices, long candidateMatches, long openInvestigations,
-                                   LocalDate lastUpdated, boolean hasData) {
+                                   Double avgDaysToClose, Long previousCollectedNotices,
+                                   Long previousCandidateMatches, Long previousOpenInvestigations,
+                                   Double previousAvgDaysToClose, List<StatisticsRepository.Point> series,
+                                   LocalDate lastUpdated, boolean hasData, boolean sample) {
     }
 }

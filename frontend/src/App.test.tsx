@@ -133,7 +133,10 @@ describe('NTF-11 app shell', () => {
       if (url === '/api/status') return Promise.resolve(response(200, { application: 'UP', database: 'UP' }))
       if (url === '/api/statistics/overview?period=30d') return Promise.resolve(response(200, {
         collectedNotices: 5, candidateMatches: 2, openInvestigations: 1,
-        lastUpdated: '2026-12-05', hasData: true,
+        avgDaysToClose: 3.8, previousCollectedNotices: 3, previousCandidateMatches: 1,
+        previousOpenInvestigations: 2, previousAvgDaysToClose: 4.1,
+        series: [{ date: '2026-12-05', notices: 5, matches: 2 }],
+        lastUpdated: '2026-12-05', hasData: true, sample: false,
       }))
       return Promise.reject(new Error('Unexpected request'))
     })
@@ -142,7 +145,8 @@ describe('NTF-11 app shell', () => {
 
     expect(await screen.findByRole('heading', { name: 'My statistics' })).toBeInTheDocument()
     expect(await screen.findByText('Employee view')).toBeInTheDocument()
-    expect(await screen.findByText('5')).toBeInTheDocument()
+    expect(await within((await screen.findByRole('heading', { name: 'Collected notices' })).closest('.statistics-card') as HTMLElement)
+      .findByText('5')).toBeInTheDocument()
     expect(fetch.mock.calls.filter(([url]) => url === '/api/me')).toHaveLength(1)
   })
 

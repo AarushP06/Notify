@@ -236,6 +236,28 @@ For the Vite dev server, put `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID` and
 Until Auth0 is configured, requests carrying a token fail with HTTP 500 because
 the placeholder issuer cannot be reached; requests without a token get 401.
 
+## Statistics dashboard (NTF-35)
+
+Signed-in employees and managers can open `/statistics`. The page requests
+`GET /api/statistics/overview?period=30d` by default; the 7, 30 and 90 day
+buttons select `7d`, `30d` and `90d`. Clients cannot call this API.
+
+The obituary, match and review tables are planned in E02/E03, so the statistics
+source is temporary. `NOTIFY_STATISTICS_SOURCE=mock` is the default and returns
+fixed demonstration totals for each period, with `lastUpdated` set to today's
+date in `America/Toronto` and `sample: true`. Set `NOTIFY_TIMEZONE` to change
+that timezone. The mock response also includes previous-period totals,
+average days to close, and dated notice/match points with a fixed weekly pattern
+for the overview chart.
+The page labels these totals **Sample data**. Set
+`NOTIFY_STATISTICS_SOURCE=empty` to return zero totals, `lastUpdated: null`,
+`hasData: false` and `sample: false` for the empty-state view. No business tables
+or migrations are needed for either source.
+
+Set the variable in the root `.env` when using Compose, or in the IntelliJ
+backend Run Configuration's environment variables. Restart the backend after
+changing it. Only `mock` and `empty` are supported.
+
 ## Stop, restart and preserve data
 
 ```sh
