@@ -299,6 +299,23 @@ For the Vite dev server, put `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID` and
 Until Auth0 is configured, requests carrying a token fail with HTTP 500 because
 the placeholder issuer cannot be reached; requests without a token get 401.
 
+## Transfer destination (NTF-24)
+
+A manager sets where confirmed-death transfers are sent on **Transfers > Set the transfer
+destination** (`/transfers/destination`): a team, a delivery method and an address.
+
+- `GET /api/transfer-destinations/current` returns the current destination (404 if none yet).
+- `POST /api/transfer-destinations` saves a new one. Only managers can call either endpoint.
+- The address must match the method: a full email (`name@sunlife.com`, not `name@sunlife`)
+  for **Secure email**, or `sftp://host/path` for **SFTP**. Otherwise the API returns HTTP 400
+  with the format in `fieldErrors.address` and nothing is saved.
+- Every save adds a row to `transfer_destination`, so past destinations are kept. Transfer
+  approval should call `TransferDestinationService.destinationForTransferApprovedAt(approvedAt)`
+  so a new destination only applies to transfers approved after it was saved.
+
+To try it locally as a manager, run the backend with the `dev` profile and
+`NOTIFY_DEV_USER_ROLE=MANAGER` (see `application-dev.yaml`).
+
 ## Stop, restart and preserve data
 
 ```sh
