@@ -7,7 +7,13 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class NotifyBackendApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(NotifyBackendApplication.class, args);
+        try {
+            SpringApplication.run(NotifyBackendApplication.class, args);
+        } catch (RuntimeException startupFailure) {
+            // Boot already logs the failure. DevTools' restart launcher otherwise
+            // swallows it and can report exit 0 to an IDE or Maven launch.
+            System.exit(1);
+        }
     }
 
 }

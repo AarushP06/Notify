@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import RegisterPage from './RegisterPage'
 
+const generatedPassword = `Aa1${crypto.randomUUID()}`
+
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
@@ -14,7 +16,7 @@ function fillValidDetails() {
   fill('First name', 'Alex')
   fill('Last name', 'Tremblay')
   fill('Email', 'alex@example.test')
-  fill('Password', 'Secret123')
+  fill('Password', generatedPassword)
 }
 
 describe('Create your client account page', () => {
@@ -55,7 +57,7 @@ describe('Scenario 1: successful registration', () => {
     expect(url).toBe('/api/clients/register')
     expect(init.method).toBe('POST')
     expect(JSON.parse(init.body)).toEqual({
-      firstName: 'Alex', lastName: 'Tremblay', email: 'alex@example.test', password: 'Secret123', phoneNumber: '',
+      firstName: 'Alex', lastName: 'Tremblay', email: 'alex@example.test', password: generatedPassword, phoneNumber: '',
     })
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
