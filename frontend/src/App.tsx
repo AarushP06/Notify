@@ -26,7 +26,8 @@ export type ClientAuth = {
   getAccessToken?: GetAccessToken
   /** Opens Auth0 Universal Login, pre-filled with the email when given. */
   signIn: (email?: string) => void
-  signOut: () => void
+  /** NTF-16: ends the Auth0 session and returns to `returnTo` (an app path, default "/"). */
+  signOut: (returnTo?: string) => void
   /** NTF-21: why the last Auth0 sign-in failed or was cancelled; null when it did not. */
   signInError?: string | null
 }
@@ -67,7 +68,7 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
     <Routes>
       {/* NTF-21: staff are already signed in. */}
       <Route path="sign-in" element={<Navigate to="/" replace />} />
-      <Route element={<AppShell user={user} />}>
+      <Route element={<AppShell user={user} onSignOut={clientAuth ? () => clientAuth.signOut('/sign-in') : undefined} />}>
         <Route index element={<PlaceholderPage title="Home" />} />
         <Route path="investigations" element={<PlaceholderPage title="Investigations" />} />
         <Route path="reports" element={<PlaceholderPage title="Reports" />} />

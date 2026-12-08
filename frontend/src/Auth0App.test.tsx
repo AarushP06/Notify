@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { OAuthError, useAuth0 } from '@auth0/auth0-react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Auth0App from './Auth0App'
@@ -32,7 +32,7 @@ function mockMe(status: number, body?: unknown) {
 
 beforeEach(() => window.history.replaceState({}, '', '/'))
 
-describe('Auth0App (NTF-21 sign-in)', () => {
+describe('Auth0App (NTF-21 sign-in, NTF-16 sign-out)', () => {
   it('waits for Auth0 to restore the session after a refresh', () => {
     mockAuth0({ isLoading: true })
     render(<Auth0App />)
@@ -72,5 +72,35 @@ describe('Auth0App (NTF-21 sign-in)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in was cancelled or access was denied.')
     expect(window.location.pathname).toBe('/sign-in')
     expect(fetch).toHaveBeenCalledWith('/api/me', expect.not.objectContaining({ headers: expect.anything() }))
+  })
+
+  it('ends the Auth0 session and returns a staff member to the sign-in page', async () => {
+    const auth0 = mockAuth0({ isAuthenticated: true })
+    mockMe(200, { name: 'Marie Dubois', role: 'EMPLOYEE' })
+    render(<Auth0App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(auth0.logout).toHaveBeenCalledExactlyOnceWith({
+      logoutParams: { returnTo: `${window.location.origin}/sign-in` },
+    })
+  })
+
+  it('reloads a page restored by the Back button so it checks the session again', () => {
+    mockAuth0({ isLoading: true })
+    const reload = vi.fn()
+    const original = window.location
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...original, reload } })
+    try {
+      render(<Auth0App />)
+      act(() => {
+        window.dispatchEvent(new Event('pageshow'))
+        const restored = new Event('pageshow') as PageTransitionEvent
+        Object.defineProperty(restored, 'persisted', { value: true })
+        window.dispatchEvent(restored)
+      })
+      expect(reload).toHaveBeenCalledTimes(1)
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: original })
+    }
   })
 })

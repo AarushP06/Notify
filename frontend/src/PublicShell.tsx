@@ -23,7 +23,7 @@ export default function PublicShell({ isClient, clientAuth }: { isClient: boolea
               </>
             )}
             {clientAuth && isClient && (
-              <button type="button" className="public-account-link" onClick={clientAuth.signOut}>Sign out</button>
+              <button type="button" className="public-account-link" onClick={() => clientAuth.signOut()}>Sign out</button>
             )}
             {!isClient && <NavLink to="/sign-in" className="public-sign-in">Staff sign in</NavLink>}
           </div>
