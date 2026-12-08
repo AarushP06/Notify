@@ -6,15 +6,15 @@ Champlain College Saint-Lambert, August 2026 to May 2027 (420-N53-LA).
 
 The planned application supports obituary matching, investigation and transfer of
 confirmed information. **NTF-6 / US-01.1 establishes only the shared project and
-database foundation.** Authentication, business workflows and CI/CD are future
-tickets. Use synthetic development data only; never load real client information.
+database foundation.** Subsequent tickets add Auth0, roles, CI/CD and HTTPS.
+Use synthetic development data only; never load real client information.
 
 ## Architecture
 
 ```text
-Browser :8080 -> Spring Boot :8080 -> PostgreSQL :5432
-                React static files   separate container + named volume
-                /api/status
+Browser HTTP :8080 -> Caddy -> 308 HTTPS :8443
+Browser HTTPS :8443 -> Caddy (TLS) -> Spring Boot :8080 -> PostgreSQL :5432
+                                    React + /api         named volume
 ```
 
 - React 19 + TypeScript + Vite, npm lockfile and ESLint.
@@ -22,11 +22,13 @@ Browser :8080 -> Spring Boot :8080 -> PostgreSQL :5432
 - Spring Web MVC, Bean Validation, Spring Data JPA and PostgreSQL JDBC.
 - Flyway migrations; Hibernate validates the schema (`ddl-auto: validate`).
 - Docker multi-stage build compiles React into the executable Spring Boot JAR.
-- Compose starts two services: `app` (web UI + API) and `db` (PostgreSQL 17).
-- Both services share a private Compose network. Default database ports are not
-  published. Only the application's host loopback port is published.
+- Compose starts `proxy` (Caddy), `app` (web UI + API) and `db` (PostgreSQL 17).
+- Only Caddy publishes host ports (loopback by default). App and proxy share the
+  `edge` network; app and database share the internal `notify` network.
+- TLS protects browser traffic. **Caddy-to-app HTTP and app-to-PostgreSQL traffic
+  are unencrypted inside Docker.** Container/host administrators are trusted.
 - Auth0 handles client logins (NTF-4); the API accepts Auth0 access tokens (JWT).
-- GitHub Actions is planned separately.
+- GitHub Actions builds, tests and publishes the app image (NTF-28).
 
 There is no separate frontend server in the production stack. Java serves the UI
 and API from the same origin, so the frontend uses relative `/api` URLs. The Vite
@@ -83,7 +85,7 @@ images and dependencies. No host Java, Maven or Node installation is required.
 ```sh
 git clone https://github.com/AarushP06/Notify.git
 cd Notify
-git switch feature/NTF-6-project-setup
+git switch feature/NTF-7-https-security
 ```
 
 After this branch is merged, use the team's shared development branch instead.
@@ -113,18 +115,73 @@ exclude it.
 | `POSTGRES_DB` | Database name; keep `notify` |
 | `POSTGRES_USER` | Local database owner, example `notify_dev` |
 | `POSTGRES_PASSWORD` | Required, local-only password |
-| `APP_PORT` | Host application port, default `8080` |
+| `APP_PORT` | Caddy HTTP redirect port, default `8080` |
+| `HTTPS_PORT` | Caddy HTTPS host port, default `8443`; also used in redirect destinations |
+| `PUBLIC_HOST` | Canonical hostname only, default `localhost`; no scheme, path or port |
+| `APP_BIND_ADDRESS` | Bind address, default `127.0.0.1`; deployment may use `0.0.0.0` |
+| `TLS_CERT_FILE` / `TLS_KEY_FILE` | Host PEM certificate/full chain and private key paths |
+| `HSTS_MAX_AGE` | Seconds, default `0` locally; no preload or subdomain policy |
 | `POSTGRES_PORT` | Host database port for the optional development override, default `5432` |
+
+### Generate and trust a local certificate (NTF-7)
+
+Install [mkcert](https://github.com/FiloSottile/mkcert) once. Each developer must
+create their own CA and key; never share a CA private key or commit `.certs`.
+The certificate SAN includes localhost, IPv4 loopback and IPv6 loopback.
+
+Windows PowerShell (restart the terminal after installation to refresh PATH):
+
+```powershell
+winget install --id FiloSottile.mkcert --exact
+# In the restarted terminal, at the repository root:
+$env:TRUST_STORES = 'system'
+mkcert -install
+New-Item -ItemType Directory -Force .certs | Out-Null
+mkcert -cert-file .certs/localhost.pem -key-file .certs/localhost-key.pem localhost 127.0.0.1 ::1
+```
+
+`TRUST_STORES=system` avoids modifying an administrator-owned Java keystore;
+the application does not terminate TLS and does not need Java to trust this CA.
+Windows may request permission to install the local CA. Restart browsers after
+installing it. The CA lives outside the repository (`mkcert -CAROOT`).
+
+macOS: `brew install mkcert` (also `brew install nss` if using Firefox).
+On Debian/Ubuntu: `sudo apt-get install mkcert libnss3-tools`; other Linux systems
+should follow mkcert's installation instructions. Then, from the repository root:
+
+On a fresh Linux/headless machine, initialize Chromium's NSS store before
+`mkcert -install` (leave an existing store intact):
+
+```sh
+mkdir -p "$HOME/.pki/nssdb"
+test -f "$HOME/.pki/nssdb/cert9.db" || certutil -N --empty-password -d "sql:$HOME/.pki/nssdb"
+export TRUST_STORES=system,nss
+```
+
+On either Linux or macOS:
+
+```sh
+mkcert -install
+mkdir -p .certs
+mkcert -cert-file .certs/localhost.pem -key-file .certs/localhost-key.pem localhost 127.0.0.1 ::1
+chmod 600 .certs/localhost-key.pem
+```
+
+Private keys are read-only bind mounts into Caddy, never copied into the app
+image. Missing certificate files fail startup rather than becoming directories.
 
 Run from the repository root. Treat each command block below as independent: return to the repository root before starting another block that changes directories.
 
 ```sh
 docker compose up --build -d
 docker compose ps
-docker compose logs -f app
+docker compose logs -f app proxy
 ```
 
-Open **http://localhost:8080** after startup. Exit log following with Ctrl+C;
+Open **http://localhost:8080**; it redirects to **https://localhost:8443**.
+If upgrading an already running pre-HTTPS stack, first run `docker compose down`
+(without `--volumes`) once to recreate the changed network and retain the database.
+Exit log following with Ctrl+C;
 containers keep running. On the first build downloads can take several minutes.
 For a command that waits for readiness, use
 `docker compose up --build -d --wait --wait-timeout 180`.
@@ -134,13 +191,14 @@ Verify the database-backed API.
 Windows PowerShell:
 
 ```powershell
-Invoke-RestMethod http://localhost:8080/api/status
+$caFile = Join-Path (mkcert -CAROOT) 'rootCA.pem'
+Invoke-RestMethod https://localhost:8443/api/status
 ```
 
 Linux/macOS:
 
 ```sh
-curl --fail http://localhost:8080/api/status
+curl --fail --cacert "$(mkcert -CAROOT)/rootCA.pem" https://localhost:8443/api/status
 ```
 
 Expected HTTP 200 response:
@@ -211,10 +269,17 @@ configured and signed-in API calls fail. To enable it, create in an Auth0 **dev*
    signed in across page reloads).
 2. A **Single Page Application**. Under Authentication > Database, the
    `Username-Password-Authentication` connection must have sign-ups enabled and be
-   enabled for this application. In its URLs tab add `http://localhost:8080` and
+   enabled for this application. In its URLs tab add `https://localhost:8443` and
    `http://localhost:5173` (one per entry) to Allowed Callback URLs, Allowed
-   Logout URLs and Allowed Web Origins. Also add `http://localhost:8080/sign-in` and
-   `http://localhost:5173/sign-in` to Allowed Logout URLs (staff sign-out, NTF-16).
+   Logout URLs and Allowed Web Origins.
+   The callback URL is exactly `window.location.origin` (no extra callback path).
+   Logout returns to the origin for clients and to `<origin>/sign-in` for staff
+   (NTF-16), so also add `http://localhost:8080/sign-in` and
+   `http://localhost:5173/sign-in` to Allowed Logout URLs. For deployment add the
+   actual canonical HTTPS origin to all three lists, plus `<origin>/sign-in` to
+   Allowed Logout URLs. Remove the old `http://localhost:8080` entries when the team
+   no longer uses them. Dashboard changes require the Auth0 ticket owner; no external
+   settings are changed by NTF-7.
 3. In the application's **API Access** tab, edit the API and click **Grant Access**
    for user-delegated access. Without it Auth0 answers
    `Client ... is not authorized to access resource server`.
@@ -262,6 +327,22 @@ Auth0 ends its session, then returns staff to `/sign-in` and clients to `/`. Aft
 protected pages show the public site (no token, `/api/me` answers 401), the API rejects
 calls without a valid token (401/403), and pages restored by the Back button are
 reloaded so they check the session again.
+## Transfer destination (NTF-24)
+
+A manager sets where confirmed-death transfers are sent on **Transfers > Set the transfer
+destination** (`/transfers/destination`): a team, a delivery method and an address.
+
+- `GET /api/transfer-destinations/current` returns the current destination (404 if none yet).
+- `POST /api/transfer-destinations` saves a new one. Only managers can call either endpoint.
+- The address must match the method: a full email (`name@sunlife.com`, not `name@sunlife`)
+  for **Secure email**, or `sftp://host/path` for **SFTP**. Otherwise the API returns HTTP 400
+  with the format in `fieldErrors.address` and nothing is saved.
+- Every save adds a row to `transfer_destination`, so past destinations are kept. Transfer
+  approval should call `TransferDestinationService.destinationForTransferApprovedAt(approvedAt)`
+  so a new destination only applies to transfers approved after it was saved.
+
+To try it locally as a manager, run the backend with the `dev` profile and
+`NOTIFY_DEV_USER_ROLE=MANAGER` (see `application-dev.yaml`).
 
 ## Stop, restart and preserve data
 
@@ -303,8 +384,8 @@ work; NTF-6 does not implement it.
 Additional tools: Java 21 (Eclipse Temurin recommended), IntelliJ IDEA and Docker.
 Use the committed Maven Wrapper; a separate Maven installation is unnecessary.
 
-1. Stop the containerized application to free port 8080:
-   `docker compose stop app`.
+1. Stop the containerized entry point and application to free port 8080:
+   `docker compose stop proxy app`.
 2. Start PostgreSQL with opt-in, loopback-only port publishing:
    `docker compose -f compose.yaml -f compose.dev.yaml up -d db`.
    If an existing database container is recreated to add the port, its volume is
@@ -352,7 +433,18 @@ npm run dev
 
 Open http://localhost:5173. Run the IntelliJ backend on port 8080 alongside it.
 Vite proxies `/api` to `http://localhost:8080`; no CORS configuration is needed.
-The containerized application can also serve as the development API if running.
+This is an explicitly local HTTP development workflow, not the deployment entry
+point or the HTTPS acceptance environment. The IDE backend binds to loopback and
+ignores forwarding headers. To use the containerized HTTPS API instead, configure
+the Vite proxy and Node CA trust before `npm run dev`:
+
+```powershell
+$env:VITE_API_PROXY_TARGET = 'https://localhost:8443'
+$env:NODE_EXTRA_CA_CERTS = Join-Path (mkcert -CAROOT) 'rootCA.pem'
+npm run dev
+```
+
+Linux/macOS: `VITE_API_PROXY_TARGET=https://localhost:8443 NODE_EXTRA_CA_CERTS="$(mkcert -CAROOT)/rootCA.pem" npm run dev`.
 The UI checks the connection on load and on retry, with a five-second timeout.
 
 ## Tests and build checks
@@ -397,6 +489,125 @@ retry, unexpected responses and safe handling of server errors. The build runs
 TypeScript checks and creates production output. Do not commit `dist`,
 `node_modules`, `target`, logs or `.env`.
 
+### HTTPS verification, browser tests and coverage
+
+Keep the HTTPS Compose stack running. These commands validate the certificate;
+do not add `-k`, disable browser TLS validation or set `NODE_TLS_REJECT_UNAUTHORIZED=0`.
+
+Windows PowerShell, from the repository root:
+
+```powershell
+$caFile = Join-Path (mkcert -CAROOT) 'rootCA.pem'
+curl.exe -I 'http://localhost:8080/api/status?ntf=7&value=a%20b'
+Invoke-WebRequest -UseBasicParsing 'https://localhost:8443/api/status?ntf=7&value=a%20b' | Select-Object StatusCode, Headers
+certutil -dump .certs/localhost.pem
+docker compose port app 8080
+docker compose port db 5432
+cd frontend
+$env:NODE_EXTRA_CA_CERTS = $caFile
+npx playwright install chromium
+npm run test:e2e
+```
+
+Expected: HTTP **308**, Location
+`https://localhost:8443/api/status?ntf=7&value=a%20b`, then HTTPS **200**.
+The two `compose port` commands should report no published port in default mode
+(they may exit nonzero because nothing is published). `compose.dev.yaml` only
+publishes PostgreSQL on loopback for IDE development.
+
+The HTTPS PowerShell examples use normal Windows certificate trust after
+`mkcert -install`, without a certificate-validation callback or bypass. Windows
+Schannel curl (including some Git for Windows builds) can fail with "revocation
+status is unknown" because this local mkcert CA has no online revocation service.
+Use the trusted PowerShell client above and the strict browser tests. Do not
+change production revocation policies to accommodate a development CA.
+
+Linux/macOS equivalents:
+
+```sh
+curl -I 'http://localhost:8080/api/status?ntf=7&value=a%20b'
+curl --fail --cacert "$(mkcert -CAROOT)/rootCA.pem" -i https://localhost:8443/api/status
+openssl x509 -in .certs/localhost.pem -noout -dates -ext subjectAltName
+cd frontend
+npx playwright install chromium
+NODE_EXTRA_CA_CERTS="$(mkcert -CAROOT)/rootCA.pem" npm run test:e2e
+```
+
+Playwright runs two NTF-7 test cases on **desktop Chromium** and **Pixel 7 Chromium
+emulation** (four executions). Assertions cover one HTTP redirect, canonical HTTPS
+destination, UI navigation, real database-backed API access, secure context, no
+insecure subrequests, path/query preservation, forwarding-header spoof resistance
+and security headers. There is no mobile hardware claim or mocked proxy. Node's
+API client needs `NODE_EXTRA_CA_CERTS`; Chromium needs the installed OS/NSS CA.
+On Linux, install `libnss3-tools` before `mkcert -install`. Test reports and traces
+are ignored. With non-default ports/origin, set `E2E_HTTP_ORIGIN` and
+`E2E_HTTPS_ORIGIN` to the actual origins without trailing slashes.
+
+Backend: `./mvnw verify` (Windows `.\mvnw.cmd -B -ntp verify`) now generates
+`notify-backend/target/site/jacoco/index.html`. From `frontend`, run
+`npm run test:coverage` for `coverage/index.html` and `coverage/coverage-summary.json`.
+Coverage reports measure application code, not Caddy or browser test logic.
+
+### Authentication cookies and HTTPS trust boundary
+
+NTF-4 uses the Auth0 React SDK, JWT bearer headers and a **stateless API**.
+There is currently **no application-managed authentication session cookie**.
+The existing SDK token-cache choice is unchanged. Auth0's own cookies are on the
+tenant domain and are controlled by Auth0, not by the servlet configuration.
+NTF-7 must not create a dummy login cookie to claim Scenario 2 passes.
+
+Servlet session defaults are `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, with
+no Domain attribute and the existing 30-minute timeout. Lax supports top-level
+OAuth GET callbacks; a future cross-site POST callback needs a separate review.
+A test-only endpoint verifies actual embedded Tomcat Set-Cookie serialization,
+without adding a production login or altering CSRF. Real signed-in cookie
+verification remains **BLOCKED** on agreement with NTF-21/NTF-4 about whether an
+application session is required. Existing API CSRF and role policies are preserved.
+
+After a cookie-based authenticated flow exists, sign in with an authorized
+synthetic account over HTTPS. In browser DevTools > Application/Storage > Cookies,
+inspect the application cookie name (normally `JSESSIONID`) and confirm Secure,
+HttpOnly and SameSite=Lax, then verify logout invalidates it. Do not copy cookie
+values into evidence. SDK JavaScript helper cookies are not authentication
+sessions and must not be made HttpOnly by this ticket.
+
+Caddy replaces `Host`, strips `Forwarded` and all client `X-Forwarded-*` headers,
+then supplies canonical HTTPS host/port/protocol and the connecting client IP.
+Spring's forwarded-header handling is enabled **only in Compose**. Its trust
+boundary relies on unpublished app ports and trusted Docker networks; do not
+publish app port 8080, attach untrusted containers or expose a second proxy path.
+There is no IP-based authentication between containers. Existing Spring Security
+headers remain, with Referrer-Policy added. HSTS is HTTPS-only, locally `max-age=0`,
+without includeSubDomains or preload.
+
+### Deployment TLS requirements and scope
+
+Caddy was chosen over Nginx (more explicit TLS plumbing) and native Spring TLS
+(additional HTTP connector/keystore handling) because one small config can handle
+TLS, redirection and a shared React/API origin. Mounted PEMs support an existing
+platform/CA without assuming a public domain or introducing ACME infrastructure.
+See [Caddy TLS](https://caddyserver.com/docs/caddyfile/directives/tls),
+[proxy headers](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+and [Spring Boot 4.2 properties](https://docs.spring.io/spring-boot/appendix/application-properties/index.html).
+
+For a deployment, obtain a recognized CA certificate for the actual hostname
+using the deployment platform or an approved CA process. Set `PUBLIC_HOST` to
+that hostname, `APP_BIND_ADDRESS=0.0.0.0`, `APP_PORT=80`, `HTTPS_PORT=443`, and
+`TLS_CERT_FILE`/`TLS_KEY_FILE` to protected host files (full certificate chain plus
+private key). Keep keys outside Git and the image, restrict host permissions and
+renew them through the certificate owner. Recreate `proxy` after replacing mounted
+certificate files: `docker compose up -d --force-recreate proxy`. This implementation
+does not automatically renew mounted certificates. Permit only public TCP 80/443;
+keep app and database unpublished. TLS is restricted to 1.2 and 1.3.
+
+After validating deployment and renewal, the owner may opt into `HSTS_MAX_AGE=3600`
+and gradually increase it; it affects all ports of the hostname. Do not enable
+preload or includeSubDomains without a separate domain-wide review. Production
+database accounts/secrets (NTF-6 dependencies), Auth0 origin changes (NTF-4/NTF-21)
+and deployed certificate provisioning (NTF-28/deployment owner) remain coordinated
+work. Publishing an image to GHCR is not a deployed HTTPS environment; no
+production TLS verification is claimed.
+
 From the repository root:
 
 ```sh
@@ -414,8 +625,8 @@ Docker daemon. Run Maven tests separately as above.
 
 1. **Frontend** - `npm ci`, lint, unit tests and build.
 2. **Backend** - `./mvnw verify` (tests use Testcontainers on the runner's Docker).
-3. **Smoke test** - builds the image, starts the stack with Compose and checks
-   `/api/status`.
+3. **Smoke test** - generates a trusted localhost certificate, builds the image,
+   starts Compose, checks HTTP/HTTPS `/api/status`, and runs desktop/mobile E2E.
 4. **Deploy** - only on `main` and only if all earlier jobs pass: publishes the
    image to `ghcr.io/aarushp06/notify` tagged `latest` and with the commit SHA.
 
@@ -457,10 +668,19 @@ initializes, and records checksums in `flyway_schema_history`.
   `docker compose logs app db`. Container hostname must be `db`; an IDE backend
   must use `localhost` with the development override. Existing volumes keep their
   original credentials.
-- **Port 8080 busy:** stop the other process/container or set `APP_PORT=8081` in
-  `.env`, then run `docker compose up -d` and visit http://localhost:8081.
-  The container port stays 8080. Update Vite's proxy target if using another host
-  API port.
+- **Port 8080/8443 busy:** stop the other process/container or set `APP_PORT=8081`
+  and/or `HTTPS_PORT=8444` in `.env`, then run `docker compose up -d`.
+  The canonical redirect and proxy headers use HTTPS_PORT. Update Auth0 allowed
+  origins, E2E origins and the Vite HTTPS proxy target when changing it.
+- **Certificate untrusted:** run `mkcert -install`, restart the browser and verify
+  the mounted certificate SAN matches PUBLIC_HOST. For Node API clients set
+  NODE_EXTRA_CA_CERTS before starting the process. On Windows use
+  TRUST_STORES=system if Java's protected cacerts store rejects mkcert. Never
+  work around this with permanent validation exceptions.
+- **Redirect loop/wrong origin:** use the configured HTTPS_PORT and PUBLIC_HOST;
+  confirm only proxy publishes ports and `SERVER_REQUEST_HEADER_FORWARDED_STRATEGY`
+  is `framework` for the Compose app. Check `docker compose logs proxy app`.
+  Do not add another proxy without reviewing the forwarding trust boundary.
 - **Port 5432 busy in IDE mode:** set `POSTGRES_PORT=5433`, recreate `db` with both
   Compose files, and set `DB_PORT=5433` in IntelliJ. Default full-stack Compose
   does not publish any database port.
