@@ -23,11 +23,13 @@ class ClientRegistrationServiceTests {
     void failedSaveLogsTheOrphanedAuth0UserForCleanup(CapturedOutput output) {
         when(identityProvider.createUser(any(), any(), any(), any())).thenReturn("auth0|orphan-123");
         when(repository.saveAndFlush(any())).thenThrow(new DataAccessResourceFailureException("database down"));
-        var request = new ClientRegistrationRequest("Alex", "Tremblay", "alex@example.test", "Secret123", "");
+        String generated = "Aa1" + java.util.UUID.randomUUID();
+        var request = new ClientRegistrationRequest("Alex", "Tremblay", "alex@example.test", generated, "");
 
         assertThatThrownBy(() -> service.register(request)).isInstanceOf(DataAccessResourceFailureException.class);
 
         assertThat(output).contains("Orphaned Auth0 user auth0|orphan-123");
-        assertThat(output).doesNotContain("alex@example.test").doesNotContain("Secret123");
+        assertThat(output.getAll().contains(generated)).as("password must not be logged").isFalse();
+        assertThat(output).doesNotContain("alex@example.test");
     }
 }

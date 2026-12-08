@@ -77,7 +77,8 @@ public class Auth0IdentityProvider implements IdentityProvider {
         } catch (HttpClientErrorException.BadRequest | HttpClientErrorException.Conflict exception) {
             throw rejection(exception);
         } catch (RestClientException exception) {
-            log.warn("Auth0 sign-up failed: {}", exception.getMessage());
+            // Provider bodies/messages can echo confidential registration input.
+            log.warn("Auth0 sign-up failed (provider unavailable)");
             throw new IdentityProviderUnavailableException("Auth0 sign-up failed", exception);
         }
     }
@@ -94,7 +95,7 @@ public class Auth0IdentityProvider implements IdentityProvider {
             return new SignupRejectedException("email",
                     "We could not create an account with this email. If you already have one, sign in.");
         }
-        log.warn("Auth0 rejected a sign-up: {}", body);
+        log.warn("Auth0 rejected a sign-up (unrecognized provider response)");
         return new SignupRejectedException("email", "We could not create an account with these details.");
     }
 

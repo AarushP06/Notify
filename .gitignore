@@ -38,3 +38,11 @@ temp/
 *.bak
 .DS_Store
 Thumbs.db
+
+# Private IDE run configurations and Java keystores
+.run/
+*.keystore
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
