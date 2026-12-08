@@ -1,0 +1,17 @@
+# Use ONLY with: -p ntf42-e2e -f compose.yaml -f compose.support-test.yaml
+# Existing dev authentication, isolated database/volume, no real Auth0 account.
+services:
+  app:
+    build:
+      args:
+        VITE_AUTH0_DOMAIN: ""
+        VITE_AUTH0_CLIENT_ID: ""
+        VITE_AUTH0_AUDIENCE: ""
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      NOTIFY_DEV_USER_NAME: auth0|ntf42-e2e
+      NOTIFY_DEV_USER_ROLE: CLIENT
+      POSTGRES_DB: ntf42_e2e
+  db:
+    environment:
+      POSTGRES_DB: ntf42_e2e

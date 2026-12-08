@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-r
 import AppShell from './AppShell'
 import PublicShell from './PublicShell'
 import TransferDestinationPage from './TransferDestinationPage'
+import SupportTicketPage from './SupportTicketPage'
 import { useCurrentUser } from './auth'
 import type { GetAccessToken, User } from './auth'
 
@@ -52,6 +53,9 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
           <Route path="newspapers" element={<PlaceholderPage title="Newspapers" />} />
           <Route path="how-it-works" element={<PlaceholderPage title="How it works" />} />
           <Route path="help" element={<PlaceholderPage title="Help" />} />
+          <Route path="support/new" element={user?.role === 'CLIENT'
+            ? <SupportTicketPage getAccessToken={clientAuth?.getAccessToken} />
+            : <MessagePage title="Client sign in required" message="Sign in as a client to submit a support ticket." />} />
           <Route path="notices/:id" element={<PlaceholderPage title="Notice details" />} />
           <Route path="sign-in" element={<PlaceholderPage title="Sign in" />} />
           {['investigations', 'reports', 'statistics', 'support', 'accounts', 'transfers', 'transfers/destination'].map((path) =>
@@ -70,6 +74,7 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         <Route path="reports" element={<PlaceholderPage title="Reports" />} />
         <Route path="statistics" element={<PlaceholderPage title="Statistics" />} />
         <Route path="support" element={<PlaceholderPage title="Support" />} />
+        <Route path="support/new" element={<Navigate to="/access-denied" replace />} />
         <Route element={<ManagerOnly user={user} />}>
           <Route path="accounts" element={<PlaceholderPage title="Accounts" />} />
           <Route path="transfers" element={<TransfersPage />} />
