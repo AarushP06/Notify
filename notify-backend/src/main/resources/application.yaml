@@ -47,6 +47,21 @@ spring:
 
 server:
   port: 8080
+  # Host/IDE development is loopback-only. Compose overrides the bind address.
+  address: 127.0.0.1
+  request:
+    header:
+      forwarded:
+        # Enabled only by Compose, where the app has no published port and Caddy
+        # removes client-supplied forwarding headers at the trust boundary.
+        strategy: none
+  servlet:
+    session:
+      cookie:
+        secure: true
+        http-only: true
+        same-site: lax
+        path: /
 
 notify:
   auth0:
