@@ -19,7 +19,7 @@ export default function PublicShell({ isClient, clientAuth }: { isClient: boolea
               <>
                 {/* /register is its own page (outside the router), so use a plain link. */}
                 <a href="/register" className="public-account-link">Create account</a>
-                <button type="button" className="public-account-link" onClick={clientAuth.signIn}>Client sign in</button>
+                <button type="button" className="public-account-link" onClick={() => clientAuth.signIn()}>Client sign in</button>
               </>
             )}
             {clientAuth && isClient && (

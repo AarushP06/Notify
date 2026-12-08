@@ -194,8 +194,8 @@ email already in use is shown the same way. If Auth0 cannot be reached the API
 returns 503.
 
 Roles: an Auth0 token is a **CLIENT** unless its `https://notify.local/roles` claim
-(set `AUTH0_ROLES_CLAIM` to change it) lists `EMPLOYEE` or `MANAGER`. NTF-21 adds the
-Auth0 Action that puts staff roles in that claim. A claim with no known role (a typo
+(set `AUTH0_ROLES_CLAIM` to change it) lists `EMPLOYEE` or `MANAGER`. The Auth0 Action
+in `auth0/actions/add-notify-roles.js` (NTF-21) puts staff roles in that claim. A claim with no known role (a typo
 like `MANGER`) gives no access at all (403). A user with several roles is shown with the
 highest one (MANAGER, then EMPLOYEE, then CLIENT).
 
@@ -235,6 +235,25 @@ For the Vite dev server, put `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID` and
 `AUTH0_DOMAIN` and `AUTH0_CLIENT_ID` (used to create Auth0 logins).
 Until Auth0 is configured, requests carrying a token fail with HTTP 500 because
 the placeholder issuer cannot be reached; requests without a token get 401.
+
+## Staff sign-in with Auth0 (NTF-21)
+
+**Sign in** (`/sign-in`, the Figma "Start / Sign in" frame, opened from **Staff sign in**):
+the person enters their email and presses **Sign in**, which opens Auth0 Universal Login
+with the email pre-filled (`login_hint`). The password is typed only on Auth0's page;
+Notify never sees or stores it. Auth0 returns to the app with an authorization code
+(PKCE), the Auth0 SDK exchanges it for tokens, and `GET /api/me` returns the name and
+role. Employees and managers land on their Home page, clients on the public obituaries.
+Refresh tokens kept in `localStorage` keep the session across reloads.
+
+If Auth0 does not sign the person in (cancelled, access denied, blocked user, expired
+sign-in), Auth0 returns an `error` to the app; no tokens are stored and the sign-in page
+shows a short message. Wrong passwords are handled on Auth0's own page.
+
+Staff roles come from Auth0 RBAC: create the roles `EMPLOYEE` and `MANAGER` (User
+Management > Roles), assign them to staff users, and deploy the post-login Action in
+`auth0/actions/add-notify-roles.js` (instructions in the file). Without it every Auth0
+user is a CLIENT.
 
 ## Stop, restart and preserve data
 
