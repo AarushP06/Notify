@@ -85,7 +85,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--yellow); outlin
 
 .main-column { display: flex; flex-direction: column; min-width: 0; }
 .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 48px; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--border); }
-.top-bar-title { font-size: 13px; font-weight: 500; }
+.top-bar-title { font-size: 13px; font-weight: 500; white-space: pre; }
 .system-status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; white-space: nowrap; }
 .system-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
 .system-status.connected .system-status-dot { background: #1E7D4F; }

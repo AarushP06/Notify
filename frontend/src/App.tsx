@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } 
 import AppShell from './AppShell'
 import PublicShell from './PublicShell'
 import SignInPage from './SignInPage'
+import TransferDestinationPage from './TransferDestinationPage'
 import { useCurrentUser } from './auth'
 import type { GetAccessToken, User } from './auth'
 
@@ -31,6 +32,18 @@ export type ClientAuth = {
   signInError?: string | null
 }
 
+function TransfersPage() {
+  return (
+    <div className="page-stack">
+      <h1>Transfers</h1>
+      <div className="content-card">
+        <p>Coming soon</p>
+        <p><NavLink to="/transfers/destination">Set the transfer destination</NavLink></p>
+      </div>
+    </div>
+  )
+}
+
 function ManagerOnly({ user }: { user: User }) {
   return user.role === 'MANAGER' ? <Outlet /> : <Navigate to="/access-denied" replace />
 }
@@ -55,7 +68,7 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
           <Route path="how-it-works" element={<PlaceholderPage title="How it works" />} />
           <Route path="help" element={<PlaceholderPage title="Help" />} />
           <Route path="notices/:id" element={<PlaceholderPage title="Notice details" />} />
-          {['investigations', 'reports', 'statistics', 'support', 'accounts', 'transfers'].map((path) =>
+          {['investigations', 'reports', 'statistics', 'support', 'accounts', 'transfers', 'transfers/destination'].map((path) =>
             <Route key={path} path={path} element={<Navigate to="/" replace />} />)}
           <Route path="*" element={<MessagePage title="Page not found" message="We couldn't find the page you're looking for." />} />
         </Route>
@@ -75,7 +88,8 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         <Route path="support" element={<PlaceholderPage title="Support" />} />
         <Route element={<ManagerOnly user={user} />}>
           <Route path="accounts" element={<PlaceholderPage title="Accounts" />} />
-          <Route path="transfers" element={<PlaceholderPage title="Transfers" />} />
+          <Route path="transfers" element={<TransfersPage />} />
+          <Route path="transfers/destination" element={<TransferDestinationPage />} />
         </Route>
         <Route path="access-denied" element={<MessagePage title="Access denied" message="You don't have permission to view this page." />} />
         <Route path="*" element={<MessagePage title="Page not found" message="We couldn't find the page you're looking for." />} />

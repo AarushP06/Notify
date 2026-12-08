@@ -1,0 +1,27 @@
+/* NTF-24: Figma "Transfer settings – destination" (node 496:2157) */
+.destination-page { display: flex; flex-direction: column; gap: 12px; }
+.destination-head { display: flex; flex-direction: column; gap: 2px; }
+.destination-head p { margin: 0; color: var(--muted); font-size: 13px; }
+.destination-card { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 480px; padding: 20px 24px 24px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+.destination-card h2 { margin: 0; color: #0f172b; font-size: 16px; font-weight: 600; }
+.destination-card label { color: #5c6678; font-size: 12px; font-weight: 600; }
+.destination-select { position: relative; display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 13px; }
+.destination-select img { display: block; }
+/* The native select covers the box so it stays keyboard and screen-reader friendly. */
+.destination-select select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; }
+.destination-select:focus-within, .destination-input:focus-within { outline: 2px solid var(--yellow); outline-offset: 1px; }
+.destination-input { display: flex; align-items: center; height: 33px; padding: 7px 10px 7px 11px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; }
+.destination-input.has-error { border-color: var(--error); }
+.destination-input input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: #0f172b; font: inherit; font-size: 13px; }
+.destination-input input::placeholder { color: #98a2b3; }
+.destination-field-error { margin: 0; color: var(--error); font-size: 12px; }
+.destination-hint { margin: 0; color: #5c6678; font-size: 12px; }
+.destination-form-error { margin: 0; color: var(--error); font-size: 13px; font-weight: 500; }
+.destination-saved { margin: 0; color: #1e7d4f; font-size: 13px; font-weight: 500; }
+.destination-actions { display: flex; gap: 10px; padding-top: 10px; }
+.destination-save, .destination-cancel { display: inline-flex; align-items: center; justify-content: center; padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.destination-save { border: 0; background: var(--yellow); color: #1a1400; }
+.destination-save:hover:not(:disabled) { background: #e9b000; }
+.destination-cancel { border: 1px solid #d0d5dd; background: var(--card); color: var(--text); }
+.destination-cancel:hover:not(:disabled) { background: var(--page); }
+.destination-save:disabled, .destination-cancel:disabled { cursor: default; opacity: 0.6; }

@@ -18,17 +18,30 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfiguration {
 
+    @Value("${notify.security.hsts-max-age:0}")
+    private long hstsMaxAge;
+
+    private void httpsHeaders(HttpSecurity http) {
+        http.headers(headers -> headers
+                // Local TLS must not pin localhost or its subdomains in browsers.
+                // Deployment can opt into a bounded max-age after validating TLS.
+                .httpStrictTransportSecurity(hsts -> hsts
+                        .maxAgeInSeconds(hstsMaxAge).includeSubDomains(false).preload(false))
+                .referrerPolicy(policy -> policy.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)));
+    }
+
     @Bean
     @Order(1)
     SecurityFilterChain apiSecurity(HttpSecurity http, ObjectProvider<DevUser> devUser,
                                     ObjectProvider<JwtDecoder> auth0Decoder,
-                                    @Value("${notify.auth0.roles-claim:https://notify.local/roles}") String rolesClaim)
-            throws Exception {
+                                    @Value("${notify.auth0.roles-claim:https://notify.local/roles}") String rolesClaim) {
+        httpsHeaders(http);
         http.securityMatcher("/api/**")
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/status", "/api/public/**").permitAll()
@@ -69,7 +82,8 @@ public class SecurityConfiguration {
 
     @Bean
     @Order(2)
-    SecurityFilterChain publicUiSecurity(HttpSecurity http) throws Exception {
+    SecurityFilterChain publicUiSecurity(HttpSecurity http) {
+        httpsHeaders(http);
         return http.authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
