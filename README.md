@@ -358,6 +358,40 @@ protected pages show the public site (no token, `/api/me` answers 401), the API 
 calls without a valid token (401/403), and pages restored by the Back button are
 reloaded so they check the session again.
 
+## Manage user accounts (NTF-3)
+
+Managers open **Accounts** to create staff accounts (full name, work email, role
+`EMPLOYEE` or `MANAGER`, language, permissions) and to edit them, including the role.
+API: `GET/POST /api/accounts`, `GET/PUT /api/accounts/{id}` and
+`GET /api/accounts/{id}/activity`, all MANAGER only.
+
+- An invalid email, or one already used by another account (case ignored), is
+  refused with a message under the Work email field (400 or 409); nothing is saved.
+- Every create and change is written to the `activity_log` table (who, what, when).
+- The account is created in Auth0 with a random password, and Auth0 emails the user a
+  link to choose their own. The role is stored on the Auth0 user as
+  `app_metadata.roles`. Auth0 changes happen in the same transaction: if Auth0 fails,
+  the API returns 503 and nothing is saved.
+
+A changed role applies at the user's **next sign-in**, when Auth0 issues a new token.
+That needs a post-login Action (Actions > Library > Build Custom, trigger Login / Post
+Login, then add it to the Login flow):
+
+```js
+exports.onExecutePostLogin = async (event, api) => {
+  const roles = event.user.app_metadata?.roles;
+  if (Array.isArray(roles) && roles.length > 0) {
+    api.accessToken.setCustomClaim('https://notify.local/roles', roles);
+  }
+};
+```
+
+Auth0 setup: create a **Machine to Machine** application authorized for the
+**Auth0 Management API** with the scopes `create:users` and `update:users`, then set
+`AUTH0_MGMT_CLIENT_ID` and `AUTH0_MGMT_CLIENT_SECRET` in `.env`. Without them the API
+answers 503, except in the `dev` profile, where logins are only simulated
+(`AUTH0_MGMT_OFFLINE=true` by default) so accounts can be managed locally.
+
 ## Secrets and environment configuration (NTF-5)
 
 Secrets stay in local process environments or protected deployment configuration;

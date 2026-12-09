@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
+import AccountsPage from './AccountsPage'
 import AppShell from './AppShell'
 import NoticePage from './NoticePage'
 import NoticeSearchPage from './NoticeSearchPage'
@@ -105,6 +106,8 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
           <Route path="accounts" element={<PlaceholderPage title="Accounts" />} />
           <Route path="transfers" element={<TransfersPage />} />
           <Route path="transfers/destination" element={<TransferDestinationPage />} />
+          <Route path="accounts" element={<AccountsPage getAccessToken={clientAuth?.getAccessToken} />} />
+          <Route path="transfers" element={<PlaceholderPage title="Transfers" />} />
         </Route>
         <Route path="access-denied" element={<MessagePage title="Access denied" message="You don't have permission to view this page." />} />
         <Route path="*" element={<MessagePage title="Page not found" message="We couldn't find the page you're looking for." />} />

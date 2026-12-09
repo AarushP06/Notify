@@ -14,6 +14,7 @@ function mockApi(role: 'EMPLOYEE' | 'MANAGER' | 'CLIENT') {
   const fetch = vi.fn((url: string) => {
     if (url === '/api/me') return Promise.resolve(response(200, { name: names[role], role }))
     if (url === '/api/status') return Promise.resolve(response(200, { application: 'UP', database: 'UP' }))
+    if (url === '/api/accounts' && role === 'MANAGER') return Promise.resolve(response(200, []))
     return Promise.reject(new Error('Unexpected request'))
   })
   vi.stubGlobal('fetch', fetch)
@@ -105,7 +106,7 @@ describe('NTF-11 app shell', () => {
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
-    expect(screen.getByText('Coming soon')).toBeInTheDocument()
+    expect(await screen.findByText(/No accounts yet/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Accounts' })).toHaveClass('active')
   })
 
