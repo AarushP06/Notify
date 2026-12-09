@@ -75,8 +75,9 @@ describe('NTF-35 statistics dashboard', () => {
     expect(screen.getByText('Employee view')).toBeInTheDocument()
     expect(screen.getByText('Sample data')).toHaveAttribute('title', 'Demo numbers until obituary collection is connected')
     expect(screen.getByText('Nov 6 – Dec 5, 2026, compared with Oct 7 – Nov 5')).toBeInTheDocument()
+    expect(screen.getByText('Last updated Dec 5, 2026')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByText('186 notices collected · 15 investigations open')).toBeInTheDocument()
+    expect(screen.getByText('186 notices collected · 38 candidate matches · 15 investigations open')).toBeInTheDocument()
     expect(within(card('Cases assigned to me')).getByText('31')).toBeInTheDocument()
     expect(within(card('Cases closed')).getByText('27')).toBeInTheDocument()
     expect(within(card('Death confirmed by me')).getByText('18')).toBeInTheDocument()
@@ -136,6 +137,18 @@ describe('NTF-35 statistics dashboard', () => {
     expect(screen.getByRole('tab', { name: 'Sources 0' })).toBeInTheDocument()
   })
 
+  it.each([
+    { previous: 189, text: 'Possible matches rose 12% this period.' },
+    { previous: 240, text: 'Possible matches fell 12% this period.' },
+    { previous: 212, text: "Possible matches didn't change this period." },
+  ])('describes manager match changes when the previous total is $previous', async ({ previous, text }) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, {
+      ...team, previousCandidateMatches: previous,
+    })))
+    showPage(manager)
+    expect(await screen.findByText(text)).toBeInTheDocument()
+  })
+
   it('shows the same inclusive date range in the heading and chart for every period', async () => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(response(200, totals))))
     showPage()
@@ -155,11 +168,11 @@ describe('NTF-35 statistics dashboard', () => {
 
   it('uses singular and plural wording for insight counts', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, {
-      ...totals, casesClosed: 25, collectedNotices: 1, openInvestigations: 1,
+      ...totals, casesClosed: 25, collectedNotices: 1, candidateMatches: 1, openInvestigations: 1,
     })))
     showPage()
     expect(await screen.findByText('You closed 1 more case than in the previous period.')).toBeInTheDocument()
-    expect(screen.getByText('1 notice collected · 1 investigation open')).toBeInTheDocument()
+    expect(screen.getByText('1 notice collected · 1 candidate match · 1 investigation open')).toBeInTheDocument()
   })
 
   it('hides comparison chips when the toggle is off', async () => {
@@ -187,6 +200,8 @@ describe('NTF-35 statistics dashboard', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, empty)))
     showPage(role)
     expect(await screen.findByRole('heading', { name: 'No data available yet' })).toBeInTheDocument()
+    expect(screen.getByText('Not updated yet')).toBeInTheDocument()
+    expect(screen.getByText('0 notices collected · 0 candidate matches · 0 investigations open')).toBeInTheDocument()
     for (const label of role.role === 'MANAGER'
       ? ['Notices collected', 'Possible matches', 'Death confirmed']
       : ['Cases assigned to me', 'Cases closed', 'Death confirmed by me']) {
@@ -197,7 +212,7 @@ describe('NTF-35 statistics dashboard', () => {
     expect(screen.queryByRole('region', { name: 'Where my matches are' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'My match funnel' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Match funnel' })).not.toBeInTheDocument()
-    expect(screen.queryByText(/notices collected ·/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Possible matches and confirmed deaths chart' })).not.toBeInTheDocument()
     expect(screen.queryByText('vs prev.')).not.toBeInTheDocument()
     expect(screen.queryByText('Sample data')).not.toBeInTheDocument()
   })

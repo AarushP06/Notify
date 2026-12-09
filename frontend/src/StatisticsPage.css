@@ -6,6 +6,7 @@
 .statistics-badge.employee, .statistics-badge.sample { background: #fff4cc; color: #8a5a00; }
 .statistics-badge.manager { background: #e8eefb; color: #2456b8; }
 .statistics-updated { margin: 0; color: var(--muted); font-size: 13px; }
+.statistics-last-updated { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
 .statistics-page-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .statistics-page-actions > span, .statistics-periods > span, .statistics-controls > span { cursor: not-allowed; }
 .statistics-action, .statistics-filter { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 35px; padding: 7px 14px; border: 1px solid #d0d5dd; border-radius: 6px; background: var(--card); color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -87,6 +88,7 @@
 .statistics-funnel-stage p { display: flex; align-items: center; gap: 6px; min-height: 18px; margin: 0; color: #475467; font-size: 12px; white-space: nowrap; }
 .statistics-point-change { padding: 2px 6px; border-radius: 5px; font-size: 11px; font-weight: 600; }
 .statistics-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 300px; text-align: center; }
+.statistics-empty-summary { margin: 0; color: var(--muted); font-size: 13px; }
 .statistics-empty-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #f0f2f6; }
 .statistics-empty-icon img { display: block; width: 22px; height: 22px; }
 .statistics-empty h2, .statistics-error h2, .statistics-coming-soon h2 { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; }

@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class StatisticsSourceTests {
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-            .withUserConfiguration(MockStatisticsRepository.class, EmptyStatisticsRepository.class,
+            .withUserConfiguration(StatisticsSourceConfiguration.class,
                     StatisticsTimeConfiguration.class);
 
     @Test
@@ -96,6 +96,15 @@ class StatisticsSourceTests {
                                 List.of(), new StatisticsRepository.MatchBreakdown(0, 0, 0, 0, 0),
                                 new StatisticsRepository.Funnel(0, 0, 0, 0), null, null, false, null));
             }
+        });
+    }
+
+    @Test
+    void invalidSourceFailsStartupWithAllowedValues() {
+        contextRunner.withPropertyValues("notify.statistics.source=unknown").run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure())
+                    .hasRootCauseMessage("notify.statistics.source must be mock or empty (was: unknown)");
         });
     }
 

@@ -5,11 +5,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import com.notify.security.Role;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Repository;
 
-@Repository
-@ConditionalOnProperty(name = "notify.statistics.source", havingValue = "mock", matchIfMissing = true)
 class MockStatisticsRepository implements StatisticsRepository {
     private static final int[] WEEKDAY_WEIGHTS = {95, 110, 125, 120, 100, 55, 45};
     private static final int[] WAVE = {0, 12, -9, 7, -5, 11, -7, 4};

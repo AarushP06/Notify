@@ -101,6 +101,30 @@ function countLabel(count: number, singular: string, plural = `${singular}s`) {
   return `${count} ${count === 1 ? singular : plural}`
 }
 
+function totalsSummary(overview: Overview) {
+  return `${countLabel(overview.collectedNotices, 'notice')} collected · ` +
+    `${countLabel(overview.candidateMatches, 'candidate match', 'candidate matches')} · ` +
+    `${countLabel(overview.openInvestigations, 'investigation')} open`
+}
+
+function lastUpdatedLabel(lastUpdated: string | null) {
+  if (lastUpdated === null) return 'Not updated yet'
+  const date = new Date(`${lastUpdated}T12:00:00Z`)
+  return `Last updated ${new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Toronto', month: 'short', day: 'numeric', year: 'numeric',
+  }).format(date)}`
+}
+
+function managerInsight(current: number, previous: number | null) {
+  if (previous === null) return `${countLabel(current, 'possible match')} this period.`
+  if (previous === 0) return current === 0
+    ? "Possible matches didn't change this period."
+    : 'Possible matches rose from zero this period.'
+  const change = Math.round(Math.abs(current - previous) / previous * 100)
+  if (current === previous) return "Possible matches didn't change this period."
+  return `Possible matches ${current > previous ? 'rose' : 'fell'} ${change}% this period.`
+}
+
 function caseInsight(current: number, previous: number | null, compare: boolean, periodLabel: string) {
   if (!compare || previous === null) return `${countLabel(current, 'case')} closed in the last ${periodLabel}.`
   const difference = current - previous
@@ -275,6 +299,8 @@ export default function StatisticsPage({ user, getAccessToken }: { user: User; g
         </div>
         <p className="statistics-updated">{dateRange.current}
           {compare ? `, compared with ${dateRange.previous}` : ''}</p>
+        {state.kind === 'ready' && <p className="statistics-last-updated">
+          {lastUpdatedLabel(overview?.lastUpdated ?? null)}</p>}
       </div>
       <div className="statistics-page-actions">
         <span title="Coming soon"><button type="button" disabled title="Coming soon" className="statistics-action">
@@ -322,15 +348,13 @@ export default function StatisticsPage({ user, getAccessToken }: { user: User; g
             <span className="statistics-info-icon"><img src={infoIcon} alt="" /></span>
             <div className="statistics-info-copy">
               <strong>{manager
-                ? `Possible matches rose ${overview.previousCandidateMatches && overview.previousCandidateMatches > 0
-                  ? Math.round((overview.candidateMatches - overview.previousCandidateMatches) /
-                    overview.previousCandidateMatches * 100) : 0}% this period.`
+                ? managerInsight(overview.candidateMatches, overview.previousCandidateMatches)
                 : caseInsight(overview.casesClosed, overview.previousCasesClosed, compare, periodLabel)}</strong>
               {manager ? overview.sourceIssue && <p>One source ({overview.sourceIssue.source}) did not collect on{' '}
                 {new Date(`${overview.sourceIssue.date}T12:00:00Z`).toLocaleDateString('en-US', {
                   timeZone: 'America/Toronto', month: 'short', day: 'numeric',
                 })}, so some numbers may be incomplete.</p>
-                : <p>{countLabel(overview.collectedNotices, 'notice')} collected · {countLabel(overview.openInvestigations, 'investigation')} open</p>}
+                : <p>{totalsSummary(overview)}</p>}
             </div>
             {(!manager || overview.sourceIssue) && <button type="button"
               onClick={() => setTab(manager ? 'sources' : 'match-quality')}>
@@ -355,6 +379,8 @@ export default function StatisticsPage({ user, getAccessToken }: { user: User; g
               </div>
             })}
           </div>
+
+          {!overview?.hasData && overview && <p className="statistics-empty-summary">{totalsSummary(overview)}</p>}
 
           {overview?.hasData && overview.series.length > 0 && <div className="statistics-charts-row">
             <CasesChart series={overview.series} manager={manager}
