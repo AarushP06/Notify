@@ -1,9 +1,9 @@
 package com.notify.security;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -14,11 +14,13 @@ class Auth0RolesConverterTests {
     private final Auth0RolesConverter converter = new Auth0RolesConverter(CLAIM);
 
     private static Jwt.Builder token() {
-        return Jwt.withTokenValue("token").header("alg", "RS256").subject("auth0|someone");
+        return Jwt.withTokenValue(java.util.UUID.randomUUID().toString()).header("alg", "RS256").subject("auth0|someone");
     }
 
     private List<String> rolesOf(Jwt jwt) {
-        return converter.convert(jwt).stream().map(GrantedAuthority::getAuthority).sorted().toList();
+        return Objects.requireNonNull(converter.convert(jwt), "converted roles must not be null").stream()
+                .map(authority -> Objects.requireNonNull(authority.getAuthority(), "role authority must be a string"))
+                .sorted().toList();
     }
 
     @Test
