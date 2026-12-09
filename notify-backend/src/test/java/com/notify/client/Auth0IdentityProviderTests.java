@@ -9,6 +9,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -20,8 +23,10 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /** How Auth0's sign-up responses are translated (responses shaped like Auth0's real ones). */
+@ExtendWith(OutputCaptureExtension.class)
 class Auth0IdentityProviderTests {
 
+    private static final String PASSWORD = java.util.UUID.randomUUID() + "Aa1";
     private MockRestServiceServer auth0;
     private Auth0IdentityProvider provider;
 
@@ -39,14 +44,14 @@ class Auth0IdentityProviderTests {
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(content().json("""
                         {"client_id": "spa-client-id", "connection": "Username-Password-Authentication",
-                         "email": "alex@example.test", "password": "Secret123",
+                         "email": "alex@example.test", "password": "%s",
                          "given_name": "Alex", "family_name": "Tremblay"}
-                        """))
+                        """.formatted(PASSWORD)))
                 .andRespond(withSuccess("""
                         {"_id": "6750aa11", "email_verified": false, "email": "alex@example.test"}
                         """, MediaType.APPLICATION_JSON));
 
-        assertThat(provider.createUser("alex@example.test", "Secret123", "Alex", "Tremblay"))
+        assertThat(provider.createUser("alex@example.test", PASSWORD, "Alex", "Tremblay"))
                 .isEqualTo("auth0|6750aa11");
         auth0.verify();
     }
@@ -59,7 +64,7 @@ class Auth0IdentityProviderTests {
                          "code": "invalid_password", "statusCode": 400}
                         """));
 
-        assertThatThrownBy(() -> provider.createUser("a@example.test", "Secret123", "A", "B"))
+        assertThatThrownBy(() -> provider.createUser("a@example.test", PASSWORD, "A", "B"))
                 .isInstanceOfSatisfying(SignupRejectedException.class,
                         rejected -> assertThat(rejected.field()).isEqualTo("password"));
     }
@@ -72,7 +77,7 @@ class Auth0IdentityProviderTests {
                          "statusCode": 400}
                         """));
 
-        assertThatThrownBy(() -> provider.createUser("a@example.test", "Secret123", "A", "B"))
+        assertThatThrownBy(() -> provider.createUser("a@example.test", PASSWORD, "A", "B"))
                 .isInstanceOfSatisfying(SignupRejectedException.class,
                         rejected -> assertThat(rejected.field()).isEqualTo("email"));
     }
@@ -81,14 +86,34 @@ class Auth0IdentityProviderTests {
     void auth0ErrorsAreReportedAsUnavailable() {
         auth0.expect(requestTo("https://tenant.ca.auth0.com/dbconnections/signup")).andRespond(withServerError());
 
-        assertThatThrownBy(() -> provider.createUser("a@example.test", "Secret123", "A", "B"))
+        assertThatThrownBy(() -> provider.createUser("a@example.test", PASSWORD, "A", "B"))
                 .isInstanceOf(IdentityProviderUnavailableException.class);
     }
 
     @Test
     void missingConfigurationIsReportedAsUnavailable() {
         var unconfigured = new Auth0IdentityProvider(RestClient.builder(), "", "", "Username-Password-Authentication");
-        assertThatThrownBy(() -> unconfigured.createUser("a@example.test", "Secret123", "A", "B"))
+        assertThatThrownBy(() -> unconfigured.createUser("a@example.test", PASSWORD, "A", "B"))
                 .isInstanceOf(IdentityProviderUnavailableException.class);
+    }
+
+    @Test
+    void providerErrorsNeverLogEchoedCredentials(CapturedOutput output) {
+        String marker = java.util.UUID.randomUUID().toString();
+        auth0.expect(requestTo("https://tenant.ca.auth0.com/dbconnections/signup"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST).body(marker));
+        assertThatThrownBy(() -> provider.createUser("a@example.test", marker, "A", "B"))
+                .isInstanceOf(SignupRejectedException.class);
+        assertThat(output.getAll().contains(marker)).isFalse();
+    }
+
+    @Test
+    void unavailableProviderNeverLogsItsResponseBody(CapturedOutput output) {
+        String marker = java.util.UUID.randomUUID().toString();
+        auth0.expect(requestTo("https://tenant.ca.auth0.com/dbconnections/signup"))
+                .andRespond(withServerError().body(marker));
+        assertThatThrownBy(() -> provider.createUser("a@example.test", marker, "A", "B"))
+                .isInstanceOf(IdentityProviderUnavailableException.class);
+        assertThat(output.getAll().contains(marker)).isFalse();
     }
 }

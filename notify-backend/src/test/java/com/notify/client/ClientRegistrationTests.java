@@ -45,10 +45,11 @@ class ClientRegistrationTests {
     @ServiceConnection
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
 
+    private static final String PASSWORD = java.util.UUID.randomUUID() + "Aa1";
     private static final String VALID_DETAILS = """
             {"firstName": "  Alex ", "lastName": "Tremblay", "email": "alex@example.test",
-             "password": "Secret123", "phoneNumber": "+1 514-555-0100"}
-            """;
+             "password": "%s", "phoneNumber": "+1 514-555-0100"}
+            """.formatted(PASSWORD);
 
     @Autowired
     private MockMvc mockMvc;
@@ -64,7 +65,7 @@ class ClientRegistrationTests {
 
     /** Signs in as the Auth0 user {@code subject}, as the frontend does with an access token. */
     private RequestPostProcessor signedInAs(String subject, String... roles) {
-        String token = "token-for-" + subject.replaceAll("[^A-Za-z0-9]", "-");
+        String token = java.util.UUID.randomUUID().toString();
         var jwt = Jwt.withTokenValue(token).header("alg", "RS256").subject(subject);
         if (roles.length > 0) jwt.claim("https://notify.local/roles", java.util.List.of(roles));
         when(jwtDecoder.decode(token)).thenReturn(jwt.build());
@@ -87,7 +88,7 @@ class ClientRegistrationTests {
 
     @Test
     void validDetailsCreateAnAccountTheVisitorCanSignInTo() throws Exception {
-        when(identityProvider.createUser("alex@example.test", "Secret123", "Alex", "Tremblay"))
+        when(identityProvider.createUser("alex@example.test", PASSWORD, "Alex", "Tremblay"))
                 .thenReturn("auth0|new-client");
 
         register(VALID_DETAILS)
@@ -116,8 +117,8 @@ class ClientRegistrationTests {
     void phoneNumberIsOptional() throws Exception {
         when(identityProvider.createUser(any(), any(), any(), any())).thenReturn("auth0|no-phone");
         register("""
-                {"firstName": "Sam", "lastName": "Roy", "email": "sam@example.test", "password": "Secret123", "phoneNumber": ""}
-                """)
+                {"firstName": "Sam", "lastName": "Roy", "email": "sam@example.test", "password": "%s", "phoneNumber": ""}
+                """.formatted(PASSWORD))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.phoneNumber").doesNotExist());
     }
@@ -144,8 +145,8 @@ class ClientRegistrationTests {
     @Test
     void invalidDetailsCreateNoAccountAndListTheFieldsToCorrect() throws Exception {
         register("""
-                {"firstName": "%s", "lastName": "Roy", "email": "not-an-email", "password": "short", "phoneNumber": "call me"}
-                """.formatted("x".repeat(101)))
+                {"firstName": "%s", "lastName": "Roy", "email": "not-an-email", "password": "%s", "phoneNumber": "call me"}
+                """.formatted("x".repeat(101), java.util.UUID.randomUUID().toString().substring(0, 5)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors", aMapWithSize(4)))
                 .andExpect(jsonPath("$.fieldErrors.firstName").value("First name must be 100 characters or fewer."))
@@ -160,8 +161,8 @@ class ClientRegistrationTests {
     @Test
     void passwordMustMixUppercaseLowercaseAndNumbers() throws Exception {
         register("""
-                {"firstName": "Sam", "lastName": "Roy", "email": "sam@example.test", "password": "alllowercase"}
-                """)
+                {"firstName": "Sam", "lastName": "Roy", "email": "sam@example.test", "password": "%s"}
+                """.formatted(java.util.UUID.randomUUID().toString()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.password")
                         .value("Use at least 8 characters, with uppercase, lowercase and a number."));
