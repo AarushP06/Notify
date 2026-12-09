@@ -31,14 +31,21 @@ public class StatisticsController {
                 .body(new OverviewResponse(counts.collectedNotices(), counts.candidateMatches(),
                         counts.openInvestigations(), counts.avgDaysToClose(), counts.previousCollectedNotices(),
                         counts.previousCandidateMatches(), counts.previousOpenInvestigations(),
-                        counts.previousAvgDaysToClose(), counts.series(), counts.lastUpdated(),
+                        counts.previousAvgDaysToClose(), counts.casesAssigned(), counts.casesClosed(),
+                        counts.deathConfirmed(), counts.previousCasesAssigned(), counts.previousCasesClosed(),
+                        counts.previousDeathConfirmed(), counts.series(), counts.matchBreakdown(),
+                        counts.funnel(), counts.previousFunnel(), counts.lastUpdated(),
                         counts.collectedNotices() > 0, counts.sample()));
     }
 
     public record OverviewResponse(long collectedNotices, long candidateMatches, long openInvestigations,
                                    Double avgDaysToClose, Long previousCollectedNotices,
                                    Long previousCandidateMatches, Long previousOpenInvestigations,
-                                   Double previousAvgDaysToClose, List<StatisticsRepository.Point> series,
+                                   Double previousAvgDaysToClose, long casesAssigned, long casesClosed,
+                                   long deathConfirmed, Long previousCasesAssigned, Long previousCasesClosed,
+                                   Long previousDeathConfirmed, List<StatisticsRepository.Point> series,
+                                   StatisticsRepository.MatchBreakdown matchBreakdown,
+                                   StatisticsRepository.Funnel funnel, StatisticsRepository.Funnel previousFunnel,
                                    LocalDate lastUpdated, boolean hasData, boolean sample) {
     }
 }

@@ -248,7 +248,11 @@ fixed demonstration totals for each period, with `lastUpdated` set to today's
 date in `America/Toronto` and `sample: true`. Set `NOTIFY_TIMEZONE` to change
 that timezone. The mock response also includes previous-period totals,
 average days to close, and dated notice/match points with a fixed weekly pattern
-for the overview chart.
+for the overview chart. It also returns assigned and closed case totals and
+series, a match-status breakdown, and funnel stages; the mock values stay
+consistent across the cards and charts. Match quality is a placeholder, and
+Export, Create report, Filters, and Custom are disabled until those features
+are built.
 The page labels these totals **Sample data**. Set
 `NOTIFY_STATISTICS_SOURCE=empty` to return zero totals, `lastUpdated: null`,
 `hasData: false` and `sample: false` for the empty-state view. No business tables

@@ -135,7 +135,12 @@ describe('NTF-11 app shell', () => {
         collectedNotices: 5, candidateMatches: 2, openInvestigations: 1,
         avgDaysToClose: 3.8, previousCollectedNotices: 3, previousCandidateMatches: 1,
         previousOpenInvestigations: 2, previousAvgDaysToClose: 4.1,
-        series: [{ date: '2026-12-05', notices: 5, matches: 2 }],
+        casesAssigned: 2, casesClosed: 1, deathConfirmed: 1,
+        previousCasesAssigned: 1, previousCasesClosed: 0, previousDeathConfirmed: 0,
+        series: [{ startDate: '2026-12-05', date: '2026-12-05', notices: 5, matches: 2, assigned: 2, closed: 1 }],
+        matchBreakdown: { transferred: 1, deathConfirmed: 0, underReview: 0, falsePositive: 0, notReviewedYet: 1 },
+        funnel: { matchesAssigned: 2, reviewed: 1, deathConfirmed: 1, transferred: 1 },
+        previousFunnel: { matchesAssigned: 1, reviewed: 1, deathConfirmed: 0, transferred: 0 },
         lastUpdated: '2026-12-05', hasData: true, sample: false,
       }))
       return Promise.reject(new Error('Unexpected request'))
@@ -145,8 +150,8 @@ describe('NTF-11 app shell', () => {
 
     expect(await screen.findByRole('heading', { name: 'My statistics' })).toBeInTheDocument()
     expect(await screen.findByText('Employee view')).toBeInTheDocument()
-    expect(await within((await screen.findByRole('heading', { name: 'Collected notices' })).closest('.statistics-card') as HTMLElement)
-      .findByText('5')).toBeInTheDocument()
+    expect(await within((await screen.findByRole('heading', { name: 'Cases assigned to me' })).closest('.statistics-card') as HTMLElement)
+      .findByText('2')).toBeInTheDocument()
     expect(fetch.mock.calls.filter(([url]) => url === '/api/me')).toHaveLength(1)
   })
 

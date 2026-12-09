@@ -1,7 +1,20 @@
-import { Area, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, CartesianGrid, Cell, ComposedChart, Line, LineChart, Pie, PieChart,
+  ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { statisticsTicks } from './statisticsTicks'
 
-export type SeriesPoint = { date: string; notices: number; matches: number }
+export type SeriesPoint = { startDate: string; date: string; notices: number; matches: number; assigned: number; closed: number }
+export type MatchBreakdown = {
+  transferred: number; deathConfirmed: number; underReview: number
+  falsePositive: number; notReviewedYet: number
+}
+
+const matchStages: { key: keyof MatchBreakdown; label: string; color: string }[] = [
+  { key: 'transferred', label: 'Transferred', color: '#1e7d4f' },
+  { key: 'deathConfirmed', label: 'Death confirmed', color: '#0f1a33' },
+  { key: 'underReview', label: 'Under review', color: '#2456b8' },
+  { key: 'falsePositive', label: 'False positive', color: '#c0392b' },
+  { key: 'notReviewedYet', label: 'Not reviewed yet', color: '#667085' },
+]
 
 function shortDate(value: string) {
   const [year, month, day] = value.split('-').map(Number)
@@ -10,52 +23,73 @@ function shortDate(value: string) {
 
 export function Sparkline({ values, good }: { values: number[]; good: boolean }) {
   return <span className="statistics-sparkline" aria-hidden="true">
-    <ResponsiveContainer width="100%" height={38} initialDimension={{ width: 80, height: 38 }}>
-      <LineChart data={values.map((value) => ({ value }))} margin={{ top: 4, right: 2, bottom: 4, left: 2 }}>
+    <ResponsiveContainer width="100%" height={40} initialDimension={{ width: 90, height: 40 }}>
+      <LineChart data={values.map((value) => ({ value }))} margin={{ top: 4, right: 3, bottom: 4, left: 3 }}>
         <Line type="monotone" dataKey="value" stroke={good ? '#1e7d4f' : '#c0392b'}
-          strokeWidth={2} dot={false} isAnimationActive={false} />
+          strokeWidth={2} dot={false} activeDot={false} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
   </span>
 }
 
-export function NoticesChart({ series, notices, matches, period }: {
-  series: SeriesPoint[]; notices: number; matches: number; period: string
+export function CasesChart({ series, assigned, closed, period, range }: {
+  series: SeriesPoint[]; assigned: number; closed: number; period: string; range: string
 }) {
   const ticks = statisticsTicks(series)
 
-  return <section className="statistics-chart-card" aria-label="Notices over time chart">
+  return <section className="statistics-chart-card" aria-label="Cases over time chart">
     <div className="statistics-chart-head">
       <div>
-        <h2>Notices over time</h2>
-        <p>{shortDate(series[0].date)} – {shortDate(series[series.length - 1].date)} · {period}</p>
+        <h2>Cases over time</h2>
+        <p>{range} · {period}</p>
       </div>
       <div className="statistics-legend" aria-label="Chart legend">
-        <span><i className="statistics-legend-dot notices" />Collected notices <strong>{notices.toLocaleString()}</strong></span>
-        <span><i className="statistics-legend-dot matches" />Candidate matches <strong>{matches.toLocaleString()}</strong></span>
+        <span><i className="statistics-legend-dot assigned" />Assigned {assigned.toLocaleString()}</span>
+        <span><i className="statistics-legend-dot closed" />Closed {closed.toLocaleString()}</span>
       </div>
     </div>
     <div className="statistics-chart-plot">
-      <ResponsiveContainer width="100%" height={260} initialDimension={{ width: 700, height: 260 }}>
-        <ComposedChart data={series} margin={{ top: 12, right: 12, bottom: 0, left: -12 }}>
+      <ResponsiveContainer width="100%" height={236} initialDimension={{ width: 610, height: 236 }}>
+        <ComposedChart data={series} margin={{ top: 12, right: 8, bottom: 0, left: -12 }}>
           <CartesianGrid vertical={false} stroke="#e1e4ea" />
           <XAxis dataKey="date" tickFormatter={shortDate} tickLine={false} axisLine={false}
             tick={{ fill: '#667085', fontSize: 11 }} minTickGap={24} />
           <YAxis allowDecimals={false} tickLine={false} axisLine={false}
-            domain={[0, ticks[4]]} ticks={ticks}
-            tick={{ fill: '#667085', fontSize: 11 }} />
+            domain={[0, ticks[ticks.length - 1]]} ticks={ticks} tick={{ fill: '#667085', fontSize: 11 }} />
           <Tooltip labelFormatter={(label) => shortDate(String(label))} shared
-            cursor={{ stroke: '#98a2b3', strokeDasharray: '4 4', strokeWidth: 1 }}
-            contentStyle={{ background: '#0f1a33', border: 0, borderRadius: 6, color: '#fff' }}
+            cursor={{ stroke: '#98a2b3', strokeDasharray: '3 3', strokeWidth: 1 }}
+            contentStyle={{ background: '#0f1a33', border: 0, borderRadius: 8, color: '#fff' }}
             labelStyle={{ color: '#fff' }} itemStyle={{ color: '#fff' }} />
-          <Area type="monotone" dataKey="notices" fill="#f0f2f5" stroke="none"
+          <Area type="monotone" dataKey="assigned" fill="#f0f2f5" stroke="none"
             activeDot={false} tooltipType="none" legendType="none" isAnimationActive={false} />
-          <Line type="monotone" dataKey="notices" name="Collected notices" stroke="#0f1a33"
-            strokeWidth={2} dot={false} activeDot={{ r: 5, fill: '#0f1a33', stroke: '#fff', strokeWidth: 2 }} isAnimationActive={false} />
-          <Line type="monotone" dataKey="matches" name="Candidate matches" stroke="#1e7d4f"
-            strokeWidth={2} dot={false} activeDot={{ r: 5, fill: '#1e7d4f', stroke: '#fff', strokeWidth: 2 }} isAnimationActive={false} />
+          <Line type="monotone" dataKey="assigned" name="Assigned" stroke="#0f1a33"
+            strokeWidth={2} dot={false} activeDot={{ r: 5, fill: '#fff', stroke: '#0f1a33', strokeWidth: 2 }} isAnimationActive={false} />
+          <Line type="monotone" dataKey="closed" name="Closed" stroke="#1e7d4f"
+            strokeWidth={2} dot={false} activeDot={{ r: 5, fill: '#fff', stroke: '#1e7d4f', strokeWidth: 2 }} isAnimationActive={false} />
         </ComposedChart>
       </ResponsiveContainer>
+    </div>
+  </section>
+}
+
+export function MatchesDonut({ total, breakdown }: { total: number; breakdown: MatchBreakdown }) {
+  const slices = matchStages.map((stage) => ({ ...stage, value: breakdown[stage.key] }))
+  return <section className="statistics-donut-card" aria-label="Where my matches are">
+    <h2>Where my matches are</h2>
+    <p>{total.toLocaleString()} {total === 1 ? 'match' : 'matches'} assigned</p>
+    <div className="statistics-donut" role="img" aria-label={`${total} ${total === 1 ? 'match' : 'matches'} by status`}>
+      <PieChart width={140} height={140}>
+        <Pie data={slices} dataKey="value" innerRadius={52} outerRadius={70} stroke="#fff"
+          strokeWidth={2} isAnimationActive={false}>
+          {slices.map((slice) => <Cell key={slice.key} fill={slice.color} />)}
+        </Pie>
+      </PieChart>
+      <div className="statistics-donut-center"><strong>{total}</strong><span>{total === 1 ? 'match' : 'matches'}</span></div>
+    </div>
+    <div className="statistics-donut-legend">
+      {slices.map((slice) => <div key={slice.key}>
+        <i style={{ background: slice.color }} /><span>{slice.label}</span><strong>{slice.value}</strong>
+      </div>)}
     </div>
   </section>
 }

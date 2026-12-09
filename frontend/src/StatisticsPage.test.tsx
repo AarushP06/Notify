@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import StatisticsPage from './StatisticsPage'
 import { statisticsTicks } from './statisticsTicks'
@@ -6,130 +7,172 @@ import { statisticsTicks } from './statisticsTicks'
 const employee = { name: 'Marie Dubois', role: 'EMPLOYEE' as const }
 const manager = { name: 'Luc Bergeron', role: 'MANAGER' as const }
 const totals = {
-  collectedNotices: 120,
-  candidateMatches: 18,
-  openInvestigations: 4,
+  collectedNotices: 186, candidateMatches: 38, openInvestigations: 15,
   avgDaysToClose: 3.8,
-  previousCollectedNotices: 106,
-  previousCandidateMatches: 15,
-  previousOpenInvestigations: 3,
-  previousAvgDaysToClose: 4.3,
+  previousCollectedNotices: 172, previousCandidateMatches: 31,
+  previousOpenInvestigations: 12, previousAvgDaysToClose: 4.2,
+  casesAssigned: 31, casesClosed: 27, deathConfirmed: 18,
+  previousCasesAssigned: 27, previousCasesClosed: 24, previousDeathConfirmed: 16,
   series: [
-    { date: '2026-12-01', notices: 35, matches: 5 },
-    { date: '2026-12-03', notices: 39, matches: 6 },
-    { date: '2026-12-05', notices: 46, matches: 7 },
+    { startDate: '2026-11-30', date: '2026-12-01', notices: 60, matches: 12, assigned: 10, closed: 8 },
+    { startDate: '2026-12-02', date: '2026-12-03', notices: 64, matches: 14, assigned: 11, closed: 10 },
+    { startDate: '2026-12-04', date: '2026-12-05', notices: 62, matches: 12, assigned: 10, closed: 9 },
   ],
-  lastUpdated: '2026-12-05',
-  hasData: true,
-  sample: true,
+  matchBreakdown: { transferred: 16, deathConfirmed: 2, underReview: 15, falsePositive: 3, notReviewedYet: 2 },
+  funnel: { matchesAssigned: 38, reviewed: 36, deathConfirmed: 18, transferred: 16 },
+  previousFunnel: { matchesAssigned: 31, reviewed: 29, deathConfirmed: 16, transferred: 14 },
+  lastUpdated: '2026-12-05', hasData: true, sample: true,
 }
 const empty = {
-  collectedNotices: 0,
-  candidateMatches: 0,
-  openInvestigations: 0,
-  avgDaysToClose: null,
-  previousCollectedNotices: null,
-  previousCandidateMatches: null,
-  previousOpenInvestigations: null,
-  previousAvgDaysToClose: null,
-  series: [],
-  lastUpdated: null,
-  hasData: false,
-  sample: false,
+  collectedNotices: 0, candidateMatches: 0, openInvestigations: 0,
+  avgDaysToClose: null, previousCollectedNotices: null, previousCandidateMatches: null,
+  previousOpenInvestigations: null, previousAvgDaysToClose: null,
+  casesAssigned: 0, casesClosed: 0, deathConfirmed: 0,
+  previousCasesAssigned: null, previousCasesClosed: null, previousDeathConfirmed: null,
+  series: [], matchBreakdown: { transferred: 0, deathConfirmed: 0, underReview: 0,
+    falsePositive: 0, notReviewedYet: 0 },
+  funnel: { matchesAssigned: 0, reviewed: 0, deathConfirmed: 0, transferred: 0 },
+  previousFunnel: null, lastUpdated: null, hasData: false, sample: false,
 }
 
 function card(label: string) {
   return screen.getByRole('heading', { name: label }).closest('.statistics-card') as HTMLElement
 }
 
-async function findCardValue(label: string, value: string) {
-  await screen.findByRole('heading', { name: label })
-  return within(card(label)).findByText(value)
-}
-
 function response(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function showPage(role: typeof employee | typeof manager = employee) {
+  return render(<MemoryRouter><StatisticsPage user={role} /></MemoryRouter>)
 }
 
 beforeEach(() => vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, totals))))
 
 describe('NTF-35 statistics dashboard', () => {
-  it('shows totals, the employee badge, and the last updated date', async () => {
-    render(<StatisticsPage user={employee} />)
-
-    expect(await findCardValue('Collected notices', '120')).toBeInTheDocument()
+  it('renders the Figma overview sections and consistent sample totals', async () => {
+    const { container } = showPage()
+    expect(await screen.findByRole('heading', { name: 'Cases over time' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'My statistics' })).toBeInTheDocument()
     expect(screen.getByText('Employee view')).toBeInTheDocument()
     expect(screen.getByText('Sample data')).toHaveAttribute('title', 'Demo numbers until obituary collection is connected')
-    expect(screen.getByText(/Last updated .*2026/)).toBeInTheDocument()
-    expect(within(card('Candidate matches')).getByText('18')).toBeInTheDocument()
-    expect(within(card('Open investigations')).getByText('4')).toBeInTheDocument()
-    expect(screen.getByText('3.8 days')).toBeInTheDocument()
-    expect(screen.queryByText('No data available yet')).not.toBeInTheDocument()
-  })
-
-  it('shows signed, coloured changes and the two-line chart with totals', async () => {
-    const { container } = render(<StatisticsPage user={employee} />)
-    expect(await screen.findByRole('heading', { name: 'Notices over time' })).toBeInTheDocument()
-    expect(within(card('Collected notices')).getByText('+14')).toHaveClass('good')
-    expect(within(card('Open investigations')).getByText('+1')).toHaveClass('bad')
-    expect(within(card('Avg. time to close')).getByText('-0.5 days')).toHaveClass('good')
-    expect(screen.getByText('18 new candidate matches in the last 30 days.')).toBeInTheDocument()
-    expect(screen.getByText("That's 3 more than the previous 30 days.")).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Notices over time chart' })).toHaveTextContent('Dec 1 – Dec 5')
-    expect(screen.getByRole('region', { name: 'Notices over time chart' })).not.toHaveTextContent('Invalid Date')
+    expect(screen.getByText('Nov 6 – Dec 5, 2026, compared with Oct 7 – Nov 5')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('186 notices collected · 15 investigations open')).toBeInTheDocument()
+    expect(within(card('Cases assigned to me')).getByText('31')).toBeInTheDocument()
+    expect(within(card('Cases closed')).getByText('27')).toBeInTheDocument()
+    expect(within(card('Death confirmed by me')).getByText('18')).toBeInTheDocument()
+    expect(within(card('My avg. time to close')).getByText('3.8 days')).toBeInTheDocument()
+    expect(screen.getByLabelText('Chart legend')).toHaveTextContent('Assigned 31')
+    expect(screen.getByLabelText('Chart legend')).toHaveTextContent('Closed 27')
     expect(container.querySelector('.statistics-chart-plot .recharts-area')).toBeInTheDocument()
     expect(container.querySelectorAll('.statistics-chart-plot .recharts-line')).toHaveLength(2)
-    expect(statisticsTicks(totals.series)).toEqual([0, 15, 30, 45, 60])
-    expect(statisticsTicks([{ notices: 20, matches: 3 }])).toEqual([0, 6, 12, 18, 24])
-    expect(screen.getByLabelText('Chart legend')).toHaveTextContent('Collected notices 120')
+    expect(statisticsTicks(totals.series)).toEqual([0, 4, 8, 12, 16])
+    expect(statisticsTicks([{ assigned: 3, closed: 2 }])).toEqual([0, 1, 2, 3, 4, 5])
+    for (const maximum of [4, 5, 7, 18, 43]) {
+      const ticks = statisticsTicks([{ assigned: maximum, closed: 0 }])
+      expect(ticks.every(Number.isInteger)).toBe(true)
+      expect(ticks.at(-1)).toBeGreaterThan(maximum)
+    }
+    expect(screen.getByRole('region', { name: 'Where my matches are' })).toHaveTextContent('38 matches assigned')
+    expect(screen.getByRole('img', { name: '38 matches by status' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'My match funnel' })).toHaveTextContent('Matches assigned38')
+    expect(screen.getByRole('link', { name: 'View cases →' })).toHaveAttribute('href', '/investigations')
   })
 
-  it('shows zero cards and the empty message when notices have not been collected', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, empty)))
-    render(<StatisticsPage user={manager} />)
-
-    expect(await screen.findByRole('heading', { name: 'No data available yet' })).toBeInTheDocument()
+  it('uses the manager title and badge on the same layout', async () => {
+    showPage(manager)
+    expect(await screen.findByRole('heading', { name: 'Cases over time' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Statistics' })).toBeInTheDocument()
     expect(screen.getByText('Manager view')).toBeInTheDocument()
-    expect(screen.queryByText('Sample data')).not.toBeInTheDocument()
-    expect(screen.getByText('Not updated yet')).toBeInTheDocument()
-    expect(within(card('Collected notices')).getByText('0')).toBeInTheDocument()
-    expect(within(card('Candidate matches')).getByText('0')).toBeInTheDocument()
-    expect(within(card('Open investigations')).getByText('0')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Avg. time to close' })).toBeInTheDocument()
-    expect(screen.getByText('—')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Notices over time chart' })).not.toBeInTheDocument()
-    expect(screen.queryByText(/new candidate matches in the last/)).not.toBeInTheDocument()
+  })
+
+  it('shows the same inclusive date range in the heading and chart for every period', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => Promise.resolve(response(200, totals))))
+    showPage()
+    const expected: { label: string; range: string }[] = [
+      { label: '30 days', range: 'Nov 6 – Dec 5, 2026' },
+      { label: '7 days', range: 'Nov 29 – Dec 5, 2026' },
+      { label: '90 days', range: 'Sep 7 – Dec 5, 2026' },
+    ]
+    for (const { label, range } of expected) {
+      if (label !== '30 days') fireEvent.click(screen.getByRole('button', { name: label }))
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Cases over time' })).toBeInTheDocument())
+      expect(screen.getByText(`${range}, compared with`, { exact: false })).toBeInTheDocument()
+      expect(within(screen.getByRole('region', { name: 'Cases over time chart' }))
+        .getByText(`${range} ·`, { exact: false })).toBeInTheDocument()
+    }
+  })
+
+  it('uses singular and plural wording for insight counts', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, {
+      ...totals, casesClosed: 25, collectedNotices: 1, openInvestigations: 1,
+    })))
+    showPage()
+    expect(await screen.findByText('You closed 1 more case than in the previous period.')).toBeInTheDocument()
+    expect(screen.getByText('1 notice collected · 1 investigation open')).toBeInTheDocument()
+  })
+
+  it('hides comparison chips when the toggle is off', async () => {
+    const { container } = showPage()
+    expect(await screen.findByRole('heading', { name: 'Cases over time' })).toBeInTheDocument()
+    expect(within(card('Cases assigned to me')).getByText('+4')).toBeInTheDocument()
+    expect(container.querySelectorAll('.statistics-point-change').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('switch', { name: 'Compare to previous period' }))
     expect(screen.queryByText('vs prev.')).not.toBeInTheDocument()
-    expect(screen.getByText('Statistics will appear once obituary notices have been collected.')).toBeInTheDocument()
+    expect(container.querySelector('.statistics-point-change')).not.toBeInTheDocument()
+    expect(screen.getByText('Nov 6 – Dec 5, 2026')).toBeInTheDocument()
   })
 
-  it('refetches when the selected period changes', async () => {
-    const fetch = vi.fn().mockResolvedValue(response(200, totals))
-    vi.stubGlobal('fetch', fetch)
-    render(<StatisticsPage user={employee} />)
-
-    expect(await findCardValue('Collected notices', '120')).toBeInTheDocument()
-    expect(fetch).toHaveBeenCalledWith('/api/statistics/overview?period=30d', expect.any(Object))
-    const periods = within(screen.getByRole('group', { name: 'Statistics period' }))
-    fireEvent.click(periods.getByRole('button', { name: '7 days' }))
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/statistics/overview?period=7d', expect.any(Object)))
-    expect(periods.getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(periods.getByRole('button', { name: '90 days' }))
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/statistics/overview?period=90d', expect.any(Object)))
+  it('opens the Match quality placeholder from its tab and insight link', async () => {
+    showPage()
+    expect(await screen.findByRole('heading', { name: 'Cases over time' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'See match quality →' }))
+    expect(screen.getByRole('tab', { name: 'Match quality' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Coming soon')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
+    expect(screen.getByRole('heading', { name: 'Cases over time' })).toBeInTheDocument()
   })
 
-  it('shows an error and retries successfully', async () => {
+  it('shows zero cards and hides charts, donut, funnel, banner and chips when empty', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, empty)))
+    showPage(manager)
+    expect(await screen.findByRole('heading', { name: 'No data available yet' })).toBeInTheDocument()
+    expect(within(card('Cases assigned to me')).getByText('0')).toBeInTheDocument()
+    expect(within(card('Cases closed')).getByText('0')).toBeInTheDocument()
+    expect(within(card('Death confirmed by me')).getByText('0')).toBeInTheDocument()
+    expect(screen.getByText('—')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Cases over time chart' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Where my matches are' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'My match funnel' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/notices collected ·/)).not.toBeInTheDocument()
+    expect(screen.queryByText('vs prev.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Sample data')).not.toBeInTheDocument()
+  })
+
+  it('disables unfinished actions with a Coming soon tooltip', async () => {
+    showPage()
+    expect(await screen.findByRole('heading', { name: 'Cases over time' })).toBeInTheDocument()
+    for (const name of ['Export', 'Create report', 'Filters', 'Custom']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+      expect(screen.getByRole('button', { name })).toHaveAttribute('title', 'Coming soon')
+    }
+  })
+
+  it('refetches when the period changes and retries after an error', async () => {
     const fetch = vi.fn()
+      .mockResolvedValueOnce(response(200, totals))
       .mockResolvedValueOnce(response(500, {}))
       .mockResolvedValue(response(200, totals))
     vi.stubGlobal('fetch', fetch)
-    render(<StatisticsPage user={employee} />)
-
+    showPage()
+    expect(await screen.findByRole('heading', { name: 'Cases over time' })).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('group', { name: 'Statistics period' }))
+      .getByRole('button', { name: '7 days' }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/statistics/overview?period=7d', expect.any(Object)))
     expect(await screen.findByRole('heading', { name: 'Could not load statistics' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await findCardValue('Collected notices', '120')).toBeInTheDocument()
-    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(await screen.findByRole('heading', { name: 'Cases over time' })).toBeInTheDocument()
+    expect(screen.getByText('Nov 29 – Dec 5, 2026, compared with Nov 22 – Nov 28')).toBeInTheDocument()
   })
 })

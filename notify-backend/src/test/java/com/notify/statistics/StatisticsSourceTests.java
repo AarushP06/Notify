@@ -26,7 +26,7 @@ class StatisticsSourceTests {
             assertMockPeriod(repository.overview(Period.SEVEN_DAYS), 42, 9, 4, 3.6,
                     36, 7, 3, 4.1, 7, 1);
             assertMockPeriod(repository.overview(Period.THIRTY_DAYS), 186, 38, 15, 3.8,
-                    172, 31, 12, 4.3, 15, 2);
+                    172, 31, 12, 4.2, 15, 2);
             assertMockPeriod(repository.overview(Period.NINETY_DAYS), 540, 112, 27, 3.9,
                     512, 101, 25, 4.2, 13, 7);
             assertThat(repository.overview(Period.THIRTY_DAYS))
@@ -53,7 +53,9 @@ class StatisticsSourceTests {
             for (Period period : Period.values()) {
                 assertThat(context.getBean(StatisticsRepository.class).overview(period))
                         .isEqualTo(new StatisticsRepository.Counts(0, 0, 0, null,
-                                null, null, null, null, List.of(), null, false));
+                                null, null, null, null, 0, 0, 0, null, null, null,
+                                List.of(), new StatisticsRepository.MatchBreakdown(0, 0, 0, 0, 0),
+                                new StatisticsRepository.Funnel(0, 0, 0, 0), null, null, false));
             }
         });
     }
@@ -75,12 +77,34 @@ class StatisticsSourceTests {
         assertThat(counts.series()).extracting(StatisticsRepository.Point::date)
                 .isSorted().doesNotHaveDuplicates();
         assertThat(counts.series().getLast().date()).isEqualTo(counts.lastUpdated());
+        int periodDays = points == 7 ? 7 : points == 15 ? 30 : 90;
+        assertThat(counts.series().getFirst().startDate())
+                .isEqualTo(counts.lastUpdated().minusDays(periodDays - 1L));
+        assertThat(counts.series().stream().mapToLong(point ->
+                ChronoUnit.DAYS.between(point.startDate(), point.date()) + 1).sum())
+                .isEqualTo(periodDays);
         for (int index = 1; index < points; index++) {
             assertThat(ChronoUnit.DAYS.between(counts.series().get(index - 1).date(),
                     counts.series().get(index).date())).isEqualTo(stepDays);
+            assertThat(counts.series().get(index).startDate())
+                    .isEqualTo(counts.series().get(index - 1).date().plusDays(1));
         }
         assertThat(counts.series().stream().mapToLong(StatisticsRepository.Point::notices).sum()).isEqualTo(notices);
         assertThat(counts.series().stream().mapToLong(StatisticsRepository.Point::matches).sum()).isEqualTo(matches);
+        assertThat(counts.series().stream().mapToLong(StatisticsRepository.Point::assigned).sum())
+                .isEqualTo(counts.casesAssigned());
+        assertThat(counts.series().stream().mapToLong(StatisticsRepository.Point::closed).sum())
+                .isEqualTo(counts.casesClosed());
+        var breakdown = counts.matchBreakdown();
+        var funnel = counts.funnel();
+        assertThat(breakdown.transferred() + breakdown.deathConfirmed() + breakdown.underReview()
+                + breakdown.falsePositive() + breakdown.notReviewedYet()).isEqualTo(matches);
+        assertThat(funnel.matchesAssigned()).isEqualTo(matches);
+        assertThat(funnel.reviewed()).isEqualTo(matches - breakdown.notReviewedYet());
+        assertThat(funnel.deathConfirmed()).isEqualTo(breakdown.transferred() + breakdown.deathConfirmed());
+        assertThat(funnel.deathConfirmed()).isEqualTo(counts.deathConfirmed());
+        assertThat(funnel.transferred()).isEqualTo(breakdown.transferred());
+        assertThat(counts.previousFunnel().matchesAssigned()).isEqualTo(previousMatches);
         assertThat(counts.series().stream().map(StatisticsRepository.Point::notices).distinct().count())
                 .isGreaterThan(2);
     }

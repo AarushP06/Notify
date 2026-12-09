@@ -41,10 +41,17 @@ class StatisticsControllerTests {
                 .andExpect(jsonPath("$.previousCollectedNotices").value(40))
                 .andExpect(jsonPath("$.previousCandidateMatches").value(8))
                 .andExpect(jsonPath("$.previousOpenInvestigations").value(2))
-                .andExpect(jsonPath("$.previousAvgDaysToClose").value(4.3))
+                .andExpect(jsonPath("$.previousAvgDaysToClose").value(4.2))
                 .andExpect(jsonPath("$.series[0].date").value("2026-12-05"))
                 .andExpect(jsonPath("$.series[0].notices").value(42))
                 .andExpect(jsonPath("$.series[0].matches").value(9))
+                .andExpect(jsonPath("$.casesAssigned").value(31))
+                .andExpect(jsonPath("$.casesClosed").value(27))
+                .andExpect(jsonPath("$.deathConfirmed").value(18))
+                .andExpect(jsonPath("$.series[0].assigned").value(31))
+                .andExpect(jsonPath("$.series[0].closed").value(27))
+                .andExpect(jsonPath("$.matchBreakdown.transferred").value(16))
+                .andExpect(jsonPath("$.funnel.matchesAssigned").value(9))
                 .andExpect(jsonPath("$.hasData").value(true))
                 .andExpect(jsonPath("$.sample").value(true));
         verify(repository).overview(Period.THIRTY_DAYS);
@@ -97,6 +104,12 @@ class StatisticsControllerTests {
                 .andExpect(jsonPath("$.previousOpenInvestigations").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.previousAvgDaysToClose").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.series").isEmpty())
+                .andExpect(jsonPath("$.casesAssigned").value(0))
+                .andExpect(jsonPath("$.casesClosed").value(0))
+                .andExpect(jsonPath("$.deathConfirmed").value(0))
+                .andExpect(jsonPath("$.matchBreakdown.transferred").value(0))
+                .andExpect(jsonPath("$.funnel.matchesAssigned").value(0))
+                .andExpect(jsonPath("$.previousFunnel").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.hasData").value(false))
                 .andExpect(jsonPath("$.sample").value(false));
     }
@@ -110,10 +123,17 @@ class StatisticsControllerTests {
 
     private static StatisticsRepository.Counts sampleCounts(long notices, long matches, long open, LocalDate date) {
         return new StatisticsRepository.Counts(notices, matches, open, 3.8,
-                40L, 8L, 2L, 4.3, List.of(new StatisticsRepository.Point(date, notices, matches)), date, true);
+                40L, 8L, 2L, 4.2, 31, 27, 18, 27L, 24L, 16L,
+                List.of(new StatisticsRepository.Point(date, date, notices, matches, 31, 27)),
+                new StatisticsRepository.MatchBreakdown(16, 2, 15, 3, 2),
+                new StatisticsRepository.Funnel(matches, 8, 18, 16),
+                new StatisticsRepository.Funnel(8, 7, 16, 14), date, true);
     }
 
     private static StatisticsRepository.Counts emptyCounts() {
-        return new StatisticsRepository.Counts(0, 0, 0, null, null, null, null, null, List.of(), null, false);
+        return new StatisticsRepository.Counts(0, 0, 0, null, null, null, null, null,
+                0, 0, 0, null, null, null, List.of(),
+                new StatisticsRepository.MatchBreakdown(0, 0, 0, 0, 0),
+                new StatisticsRepository.Funnel(0, 0, 0, 0), null, null, false);
     }
 }
