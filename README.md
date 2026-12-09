@@ -241,6 +241,8 @@ the placeholder issuer cannot be reached; requests without a token get 401.
 Signed-in employees and managers can open `/statistics`. The page requests
 `GET /api/statistics/overview?period=30d` by default; the 7, 30 and 90 day
 buttons select `7d`, `30d` and `90d`. Clients cannot call this API.
+The response uses the caller's role: employees see personal case statistics,
+while managers see team-wide notices, possible matches and confirmed deaths.
 
 The obituary, match and review tables are planned in E02/E03, so the statistics
 source is temporary. `NOTIFY_STATISTICS_SOURCE=mock` is the default and returns
@@ -250,7 +252,9 @@ that timezone. The mock response also includes previous-period totals,
 average days to close, and dated notice/match points with a fixed weekly pattern
 for the overview chart. It also returns assigned and closed case totals and
 series, a match-status breakdown, and funnel stages; the mock values stay
-consistent across the cards and charts. Match quality is a placeholder, and
+consistent across the cards and charts. The manager mock includes a sample
+source collection issue; the empty source has no issue. Match quality and the
+manager's Sources tab are placeholders, and
 Export, Create report, Filters, and Custom are disabled until those features
 are built.
 The page labels these totals **Sample data**. Set

@@ -137,11 +137,11 @@ describe('NTF-11 app shell', () => {
         previousOpenInvestigations: 2, previousAvgDaysToClose: 4.1,
         casesAssigned: 2, casesClosed: 1, deathConfirmed: 1,
         previousCasesAssigned: 1, previousCasesClosed: 0, previousDeathConfirmed: 0,
-        series: [{ startDate: '2026-12-05', date: '2026-12-05', notices: 5, matches: 2, assigned: 2, closed: 1 }],
+        series: [{ startDate: '2026-12-05', date: '2026-12-05', notices: 5, matches: 2, assigned: 2, closed: 1, confirmed: 1 }],
         matchBreakdown: { transferred: 1, deathConfirmed: 0, underReview: 0, falsePositive: 0, notReviewedYet: 1 },
         funnel: { matchesAssigned: 2, reviewed: 1, deathConfirmed: 1, transferred: 1 },
         previousFunnel: { matchesAssigned: 1, reviewed: 1, deathConfirmed: 0, transferred: 0 },
-        lastUpdated: '2026-12-05', hasData: true, sample: false,
+        lastUpdated: '2026-12-05', hasData: true, sample: false, sourceIssue: null,
       }))
       return Promise.reject(new Error('Unexpected request'))
     })

@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import com.notify.security.Role;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -23,14 +24,14 @@ class StatisticsSourceTests {
             assertThat(context).hasSingleBean(StatisticsRepository.class);
             assertThat(context.getBean(StatisticsRepository.class)).isInstanceOf(MockStatisticsRepository.class);
             var repository = context.getBean(StatisticsRepository.class);
-            assertMockPeriod(repository.overview(Period.SEVEN_DAYS), 42, 9, 4, 3.6,
+            assertMockPeriod(repository.overview(Period.SEVEN_DAYS, Role.EMPLOYEE), 42, 9, 4, 3.6,
                     36, 7, 3, 4.1, 7, 1);
-            assertMockPeriod(repository.overview(Period.THIRTY_DAYS), 186, 38, 15, 3.8,
+            assertMockPeriod(repository.overview(Period.THIRTY_DAYS, Role.EMPLOYEE), 186, 38, 15, 3.8,
                     172, 31, 12, 4.2, 15, 2);
-            assertMockPeriod(repository.overview(Period.NINETY_DAYS), 540, 112, 27, 3.9,
+            assertMockPeriod(repository.overview(Period.NINETY_DAYS, Role.EMPLOYEE), 540, 112, 27, 3.9,
                     512, 101, 25, 4.2, 13, 7);
-            assertThat(repository.overview(Period.THIRTY_DAYS))
-                    .isEqualTo(repository.overview(Period.THIRTY_DAYS));
+            assertThat(repository.overview(Period.THIRTY_DAYS, Role.EMPLOYEE))
+                    .isEqualTo(repository.overview(Period.THIRTY_DAYS, Role.EMPLOYEE));
         });
     }
 
@@ -39,10 +40,48 @@ class StatisticsSourceTests {
         var instant = Instant.parse("2026-12-07T00:30:00Z");
         contextRunner.withBean(Clock.class, () -> Clock.fixed(instant, ZoneId.of("America/Toronto")))
                 .run(context -> {
-                    var counts = context.getBean(StatisticsRepository.class).overview(Period.SEVEN_DAYS);
+                    var counts = context.getBean(StatisticsRepository.class).overview(Period.SEVEN_DAYS, Role.EMPLOYEE);
                     assertThat(counts.lastUpdated()).isEqualTo(LocalDate.of(2026, 12, 6));
                     assertThat(counts.series().getLast().date()).isEqualTo(LocalDate.of(2026, 12, 6));
                 });
+    }
+
+    @Test
+    void managerMockUsesTeamTotalsAndConsistentBreakdownForEveryPeriod() {
+        contextRunner.run(context -> {
+            var repository = context.getBean(StatisticsRepository.class);
+            long[][] expected = {{300, 51, 23}, {1284, 212, 94}, {3600, 600, 267}};
+            int index = 0;
+            for (Period period : Period.values()) {
+                var counts = repository.overview(period, Role.MANAGER);
+                assertThat(counts.collectedNotices()).isEqualTo(expected[index][0]);
+                assertThat(counts.candidateMatches()).isEqualTo(expected[index][1]);
+                assertThat(counts.deathConfirmed()).isEqualTo(expected[index][2]);
+                assertThat(counts.series().stream().mapToLong(StatisticsRepository.Point::notices).sum())
+                        .isEqualTo(counts.collectedNotices());
+                assertThat(counts.series().stream().mapToLong(StatisticsRepository.Point::matches).sum())
+                        .isEqualTo(counts.candidateMatches());
+                assertThat(counts.series().stream().mapToLong(StatisticsRepository.Point::confirmed).sum())
+                        .isEqualTo(counts.deathConfirmed());
+                var breakdown = counts.matchBreakdown();
+                assertThat(breakdown.transferred() + breakdown.deathConfirmed() + breakdown.underReview()
+                        + breakdown.falsePositive() + breakdown.notReviewedYet())
+                        .isEqualTo(counts.candidateMatches());
+                assertThat(counts.funnel().matchesAssigned()).isEqualTo(counts.candidateMatches());
+                assertThat(counts.funnel().reviewed())
+                        .isEqualTo(counts.candidateMatches() - breakdown.notReviewedYet());
+                assertThat(counts.funnel().deathConfirmed()).isEqualTo(counts.deathConfirmed());
+                assertThat(counts.funnel().transferred()).isEqualTo(breakdown.transferred());
+                assertThat(counts.sourceIssue().source()).isEqualTo("Legacy.com");
+                assertThat(counts.sourceIssue().date()).isEqualTo(counts.lastUpdated().minusDays(1));
+                assertThat(counts).isEqualTo(repository.overview(period, Role.MANAGER));
+                index++;
+            }
+            var thirtyDays = repository.overview(Period.THIRTY_DAYS, Role.MANAGER);
+            assertThat(thirtyDays.avgDaysToClose()).isEqualTo(4.2);
+            assertThat(thirtyDays.matchBreakdown())
+                    .isEqualTo(new StatisticsRepository.MatchBreakdown(86, 8, 60, 34, 24));
+        });
     }
 
     @Test
@@ -51,11 +90,11 @@ class StatisticsSourceTests {
             assertThat(context).hasSingleBean(StatisticsRepository.class);
             assertThat(context.getBean(StatisticsRepository.class)).isInstanceOf(EmptyStatisticsRepository.class);
             for (Period period : Period.values()) {
-                assertThat(context.getBean(StatisticsRepository.class).overview(period))
+                assertThat(context.getBean(StatisticsRepository.class).overview(period, Role.MANAGER))
                         .isEqualTo(new StatisticsRepository.Counts(0, 0, 0, null,
                                 null, null, null, null, 0, 0, 0, null, null, null,
                                 List.of(), new StatisticsRepository.MatchBreakdown(0, 0, 0, 0, 0),
-                                new StatisticsRepository.Funnel(0, 0, 0, 0), null, null, false));
+                                new StatisticsRepository.Funnel(0, 0, 0, 0), null, null, false, null));
             }
         });
     }
@@ -95,6 +134,8 @@ class StatisticsSourceTests {
                 .isEqualTo(counts.casesAssigned());
         assertThat(counts.series().stream().mapToLong(StatisticsRepository.Point::closed).sum())
                 .isEqualTo(counts.casesClosed());
+        assertThat(counts.series().stream().mapToLong(StatisticsRepository.Point::confirmed).sum())
+                .isEqualTo(counts.deathConfirmed());
         var breakdown = counts.matchBreakdown();
         var funnel = counts.funnel();
         assertThat(breakdown.transferred() + breakdown.deathConfirmed() + breakdown.underReview()

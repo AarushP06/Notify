@@ -2,7 +2,7 @@ import { Area, CartesianGrid, Cell, ComposedChart, Line, LineChart, Pie, PieChar
   ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { statisticsTicks } from './statisticsTicks'
 
-export type SeriesPoint = { startDate: string; date: string; notices: number; matches: number; assigned: number; closed: number }
+export type SeriesPoint = { startDate: string; date: string; notices: number; matches: number; assigned: number; closed: number; confirmed: number }
 export type MatchBreakdown = {
   transferred: number; deathConfirmed: number; underReview: number
   falsePositive: number; notReviewedYet: number
@@ -32,20 +32,25 @@ export function Sparkline({ values, good }: { values: number[]; good: boolean })
   </span>
 }
 
-export function CasesChart({ series, assigned, closed, period, range }: {
-  series: SeriesPoint[]; assigned: number; closed: number; period: string; range: string
+export function CasesChart({ series, firstTotal, secondTotal, period, range, manager }: {
+  series: SeriesPoint[]; firstTotal: number; secondTotal: number; period: string; range: string; manager: boolean
 }) {
-  const ticks = statisticsTicks(series)
+  const firstKey = manager ? 'matches' : 'assigned'
+  const secondKey = manager ? 'confirmed' : 'closed'
+  const firstLabel = manager ? 'Possible matches' : 'Assigned'
+  const secondLabel = manager ? 'Death confirmed' : 'Closed'
+  const ticks = statisticsTicks(series.map((point) => ({ assigned: point[firstKey], closed: point[secondKey] })))
 
-  return <section className="statistics-chart-card" aria-label="Cases over time chart">
+  return <section className="statistics-chart-card" aria-label={manager
+    ? 'Possible matches and confirmed deaths chart' : 'Cases over time chart'}>
     <div className="statistics-chart-head">
       <div>
-        <h2>Cases over time</h2>
+        <h2>{manager ? 'Possible matches and confirmed deaths' : 'Cases over time'}</h2>
         <p>{range} · {period}</p>
       </div>
       <div className="statistics-legend" aria-label="Chart legend">
-        <span><i className="statistics-legend-dot assigned" />Assigned {assigned.toLocaleString()}</span>
-        <span><i className="statistics-legend-dot closed" />Closed {closed.toLocaleString()}</span>
+        <span><i className="statistics-legend-dot assigned" />{firstLabel} {firstTotal.toLocaleString()}</span>
+        <span><i className="statistics-legend-dot closed" />{secondLabel} {secondTotal.toLocaleString()}</span>
       </div>
     </div>
     <div className="statistics-chart-plot">
@@ -60,11 +65,11 @@ export function CasesChart({ series, assigned, closed, period, range }: {
             cursor={{ stroke: '#98a2b3', strokeDasharray: '3 3', strokeWidth: 1 }}
             contentStyle={{ background: '#0f1a33', border: 0, borderRadius: 8, color: '#fff' }}
             labelStyle={{ color: '#fff' }} itemStyle={{ color: '#fff' }} />
-          <Area type="monotone" dataKey="assigned" fill="#f0f2f5" stroke="none"
+          <Area type="monotone" dataKey={firstKey} fill="#f0f2f5" stroke="none"
             activeDot={false} tooltipType="none" legendType="none" isAnimationActive={false} />
-          <Line type="monotone" dataKey="assigned" name="Assigned" stroke="#0f1a33"
+          <Line type="monotone" dataKey={firstKey} name={firstLabel} stroke="#0f1a33"
             strokeWidth={2} dot={false} activeDot={{ r: 5, fill: '#fff', stroke: '#0f1a33', strokeWidth: 2 }} isAnimationActive={false} />
-          <Line type="monotone" dataKey="closed" name="Closed" stroke="#1e7d4f"
+          <Line type="monotone" dataKey={secondKey} name={secondLabel} stroke="#1e7d4f"
             strokeWidth={2} dot={false} activeDot={{ r: 5, fill: '#fff', stroke: '#1e7d4f', strokeWidth: 2 }} isAnimationActive={false} />
         </ComposedChart>
       </ResponsiveContainer>
@@ -72,11 +77,11 @@ export function CasesChart({ series, assigned, closed, period, range }: {
   </section>
 }
 
-export function MatchesDonut({ total, breakdown }: { total: number; breakdown: MatchBreakdown }) {
+export function MatchesDonut({ total, breakdown, manager }: { total: number; breakdown: MatchBreakdown; manager: boolean }) {
   const slices = matchStages.map((stage) => ({ ...stage, value: breakdown[stage.key] }))
-  return <section className="statistics-donut-card" aria-label="Where my matches are">
-    <h2>Where my matches are</h2>
-    <p>{total.toLocaleString()} {total === 1 ? 'match' : 'matches'} assigned</p>
+  return <section className="statistics-donut-card" aria-label={manager ? 'Where possible matches are' : 'Where my matches are'}>
+    <h2>{manager ? 'Where possible matches are' : 'Where my matches are'}</h2>
+    <p>{total.toLocaleString()} {manager ? 'possible ' : ''}{total === 1 ? 'match' : 'matches'}{manager ? '' : ' assigned'}</p>
     <div className="statistics-donut" role="img" aria-label={`${total} ${total === 1 ? 'match' : 'matches'} by status`}>
       <PieChart width={140} height={140}>
         <Pie data={slices} dataKey="value" innerRadius={52} outerRadius={70} stroke="#fff"

@@ -12,6 +12,7 @@ import './StatisticsPage.css'
 
 type Period = '7d' | '30d' | '90d'
 type Funnel = { matchesAssigned: number; reviewed: number; deathConfirmed: number; transferred: number }
+type SourceIssue = { source: string; date: string }
 type Overview = {
   collectedNotices: number; candidateMatches: number; openInvestigations: number
   avgDaysToClose: number | null
@@ -22,7 +23,7 @@ type Overview = {
   previousDeathConfirmed: number | null
   series: SeriesPoint[]; matchBreakdown: MatchBreakdown
   funnel: Funnel; previousFunnel: Funnel | null
-  lastUpdated: string | null; hasData: boolean; sample: boolean
+  lastUpdated: string | null; hasData: boolean; sample: boolean; sourceIssue: SourceIssue | null
 }
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; overview: Overview }
 
@@ -56,7 +57,7 @@ function isOverview(value: unknown): value is Overview {
       if (typeof point !== 'object' || point === null) return false
       const item = point as Record<string, unknown>
       return typeof item.startDate === 'string' && typeof item.date === 'string' &&
-        ['notices', 'matches', 'assigned', 'closed']
+        ['notices', 'matches', 'assigned', 'closed', 'confirmed']
         .every((key) => isCount(item[key]))
     }) &&
     breakdown !== null && typeof breakdown === 'object' &&
@@ -64,7 +65,10 @@ function isOverview(value: unknown): value is Overview {
       .every((key) => isCount(breakdown[key])) &&
     isFunnel(data.funnel) && (data.previousFunnel === null || isFunnel(data.previousFunnel)) &&
     (data.lastUpdated === null || typeof data.lastUpdated === 'string') &&
-    typeof data.hasData === 'boolean' && typeof data.sample === 'boolean'
+    typeof data.hasData === 'boolean' && typeof data.sample === 'boolean' &&
+    (data.sourceIssue === null || (typeof data.sourceIssue === 'object' &&
+      typeof (data.sourceIssue as Record<string, unknown>).source === 'string' &&
+      typeof (data.sourceIssue as Record<string, unknown>).date === 'string'))
 }
 
 function torontoToday() {
@@ -106,42 +110,58 @@ function caseInsight(current: number, previous: number | null, compare: boolean,
 }
 
 function activityTrend(series: SeriesPoint[], previous: number, current: number,
-  key: 'assigned' | 'closed', scale: number) {
+  key: 'assigned' | 'closed' | 'notices' | 'matches' | 'confirmed', scale: number) {
   const average = series.reduce((total, point) => total + point[key], 0) / series.length
   return series.map((point, index) => previous + (current - previous) * index / Math.max(1, series.length - 1) +
     (point[key] - average) * scale)
 }
 
-function changeChip(current: number | null, previous: number | null, days = false) {
+function changeChip(current: number | null, previous: number | null,
+  mode: 'count' | 'days' | 'percent' = 'count', precision = 1) {
   if (current === null || previous === null) return null
-  const change = Number((current - previous).toFixed(1))
-  const good = days ? change < 0 : change > 0
+  const change = mode === 'percent' && previous !== 0
+    ? Number(((current - previous) / previous * 100).toFixed(precision))
+    : Number((current - previous).toFixed(1))
+  const good = mode === 'days' ? change < 0 : change > 0
   return <div className="statistics-change-row">
     <span className={'statistics-change ' + (change === 0 ? 'neutral' : good ? 'good' : 'bad')}>
-      {change >= 0 ? '+' : '−'}{Math.abs(change)}{days ? ' d' : ''}
+      {change >= 0 ? '+' : '−'}{Math.abs(change)}{mode === 'days' ? ' d' : mode === 'percent' ? '%' : ''}
     </span><span>vs prev.</span>
   </div>
 }
 
-function funnelStages(funnel: Funnel, previous: Funnel | null, compare: boolean) {
-  const stages: { key: keyof Funnel; label: string; preceding: keyof Funnel | null }[] = [
-    { key: 'matchesAssigned', label: 'Matches assigned', preceding: null },
+function funnelStages(overview: Overview, compare: boolean, manager: boolean) {
+  const { funnel, previousFunnel: previous } = overview
+  const stages: { key: keyof Funnel | 'collectedNotices'; label: string; preceding: keyof Funnel | 'collectedNotices' | null }[] = [
+    ...(manager ? [{ key: 'collectedNotices' as const, label: 'Notices collected', preceding: null }] : []),
+    { key: 'matchesAssigned', label: manager ? 'Possible matches' : 'Matches assigned',
+      preceding: manager ? 'collectedNotices' : null },
     { key: 'reviewed', label: 'Reviewed', preceding: 'matchesAssigned' },
     { key: 'deathConfirmed', label: 'Death confirmed', preceding: 'reviewed' },
     { key: 'transferred', label: 'Transferred', preceding: 'deathConfirmed' },
   ]
+  const currentValue = (key: keyof Funnel | 'collectedNotices') => key === 'collectedNotices'
+    ? overview.collectedNotices : funnel[key]
+  const previousValue = (key: keyof Funnel | 'collectedNotices') => key === 'collectedNotices'
+    ? overview.previousCollectedNotices : previous?.[key] ?? null
   return stages.map((stage) => {
-    const value = funnel[stage.key]
-    const percent = stage.preceding && funnel[stage.preceding] > 0
-      ? Math.round(value / funnel[stage.preceding] * 100) : null
-    const previousPercent = stage.preceding && previous && previous[stage.preceding] > 0
-      ? Math.round(previous[stage.key] / previous[stage.preceding] * 100) : null
-    const points = percent !== null && previousPercent !== null ? percent - previousPercent : null
-    const height = funnel.matchesAssigned > 0
-      ? Math.round(84 * Math.sqrt(value / funnel.matchesAssigned)) : 0
+    const value = currentValue(stage.key)
+    const preceding = stage.preceding ? currentValue(stage.preceding) : null
+    const precedingPrevious = stage.preceding ? previousValue(stage.preceding) : null
+    const valuePrevious = previousValue(stage.key)
+    const precision = manager && stage.key === 'matchesAssigned' ? 1 : 0
+    const percent = preceding !== null && preceding > 0
+      ? Number((value / preceding * 100).toFixed(precision)) : null
+    const previousPercent = precedingPrevious !== null && precedingPrevious > 0 && valuePrevious !== null
+      ? Number((valuePrevious / precedingPrevious * 100).toFixed(precision)) : null
+    const points = percent !== null && previousPercent !== null
+      ? Number((percent - previousPercent).toFixed(precision)) : null
+    const firstValue = manager ? overview.collectedNotices : funnel.matchesAssigned
+    const height = firstValue > 0
+      ? Math.round(84 * Math.sqrt(value / firstValue)) : 0
     return <div className="statistics-funnel-stage" key={stage.key}>
       <h3>{stage.label}</h3>
-      <strong>{value}</strong>
+      <strong>{value.toLocaleString()}</strong>
       <div className="statistics-funnel-lane"><span className={stage.key === 'transferred' ? 'transferred' : ''}
         style={{ height: `${height}px` }} /></div>
       <p>{percent === null ? 'Start of funnel' : `${percent}% of previous`}
@@ -153,8 +173,9 @@ function funnelStages(funnel: Funnel, previous: Funnel | null, compare: boolean)
 }
 
 export default function StatisticsPage({ user, getAccessToken }: { user: User; getAccessToken?: GetAccessToken }) {
+  const manager = user.role === 'MANAGER'
   const [period, setPeriod] = useState<Period>('30d')
-  const [tab, setTab] = useState<'overview' | 'match-quality'>('overview')
+  const [tab, setTab] = useState<'overview' | 'match-quality' | 'sources'>('overview')
   const [compare, setCompare] = useState(true)
   const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState<State>({ kind: 'loading' })
@@ -188,24 +209,47 @@ export default function StatisticsPage({ user, getAccessToken }: { user: User; g
   const overview = state.kind === 'ready' ? state.overview : null
   const periodLabel = periods.find((item) => item.value === period)!.label
   const dateRange = comparisonDates(period, overview?.lastUpdated ?? null)
-  const cards = [
+  const employeeCards = [
     { label: 'Cases assigned to me', value: overview?.casesAssigned ?? 0,
       previous: overview?.previousCasesAssigned ?? null,
-      sparkline: overview?.series.map((point) => point.assigned) ?? [], days: false },
+      sparkline: overview?.series.map((point) => point.assigned) ?? [], mode: 'count' as const },
     { label: 'Cases closed', value: overview?.casesClosed ?? 0,
       previous: overview?.previousCasesClosed ?? null,
-      sparkline: overview?.series.map((point) => point.closed) ?? [], days: false },
+      sparkline: overview?.series.map((point) => point.closed) ?? [], mode: 'count' as const },
     { label: 'Death confirmed by me', value: overview?.deathConfirmed ?? 0,
       previous: overview?.previousDeathConfirmed ?? null,
       sparkline: overview?.series.length && overview.previousDeathConfirmed !== null
         ? activityTrend(overview.series, overview.previousDeathConfirmed, overview.deathConfirmed, 'closed', 0.8) : [],
-      days: false },
+      mode: 'count' as const },
     { label: 'My avg. time to close', value: overview?.avgDaysToClose ?? null,
       previous: overview?.previousAvgDaysToClose ?? null,
       sparkline: overview?.series.length && overview.previousAvgDaysToClose !== null && overview.avgDaysToClose !== null
         ? activityTrend(overview.series, overview.previousAvgDaysToClose, overview.avgDaysToClose, 'assigned', 0.025) : [],
-      days: true },
+      mode: 'days' as const },
   ]
+  const managerCards = [
+    { label: 'Notices collected', value: overview?.collectedNotices ?? 0,
+      previous: overview?.previousCollectedNotices ?? null,
+      sparkline: overview?.series.length && overview.previousCollectedNotices !== null
+        ? activityTrend(overview.series, overview.previousCollectedNotices, overview.collectedNotices,
+          'notices', 0.3) : [], mode: 'percent' as const, precision: 1 },
+    { label: 'Possible matches', value: overview?.candidateMatches ?? 0,
+      previous: overview?.previousCandidateMatches ?? null,
+      sparkline: overview?.series.length && overview.previousCandidateMatches !== null
+        ? activityTrend(overview.series, overview.previousCandidateMatches, overview.candidateMatches,
+          'matches', 0.3) : [], mode: 'percent' as const, precision: 0 },
+    { label: 'Death confirmed', value: overview?.deathConfirmed ?? 0,
+      previous: overview?.previousDeathConfirmed ?? null,
+      sparkline: overview?.series.length && overview.previousDeathConfirmed !== null
+        ? activityTrend(overview.series, overview.previousDeathConfirmed, overview.deathConfirmed,
+          'confirmed', 0.4) : [], mode: 'count' as const, precision: 1 },
+    { label: 'Avg. time to close', value: overview?.avgDaysToClose ?? null,
+      previous: overview?.previousAvgDaysToClose ?? null,
+      sparkline: overview?.series.length && overview.previousAvgDaysToClose !== null && overview.avgDaysToClose !== null
+        ? activityTrend(overview.series, overview.previousAvgDaysToClose, overview.avgDaysToClose, 'matches', 0.015) : [],
+      mode: 'days' as const, precision: 1 },
+  ]
+  const cards = manager ? managerCards : employeeCards
 
   function changePeriod(value: Period) {
     if (value === period) return
@@ -245,10 +289,13 @@ export default function StatisticsPage({ user, getAccessToken }: { user: User; g
         className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')}>Overview</button>
       <button type="button" role="tab" aria-selected={tab === 'match-quality'}
         className={tab === 'match-quality' ? 'active' : ''} onClick={() => setTab('match-quality')}>Match quality</button>
+      {manager && <button type="button" role="tab" aria-selected={tab === 'sources'}
+        className={tab === 'sources' ? 'active' : ''} onClick={() => setTab('sources')}>
+        Sources <span className="statistics-tab-count">{overview?.sourceIssue ? 1 : 0}</span></button>}
     </div>
 
-    {tab === 'match-quality' ? <div className="statistics-coming-soon content-card">
-      <h2>Match quality</h2><p>Coming soon</p>
+    {tab !== 'overview' ? <div className="statistics-coming-soon content-card">
+      <h2>{tab === 'sources' ? 'Sources' : 'Match quality'}</h2><p>Coming soon</p>
     </div> : <>
       <div className="statistics-controls">
         <div className="statistics-periods" role="group" aria-label="Statistics period">
@@ -274,22 +321,34 @@ export default function StatisticsPage({ user, getAccessToken }: { user: User; g
           {overview?.hasData && <div className="statistics-info">
             <span className="statistics-info-icon"><img src={infoIcon} alt="" /></span>
             <div className="statistics-info-copy">
-              <strong>{caseInsight(overview.casesClosed, overview.previousCasesClosed, compare, periodLabel)}</strong>
-              <p>{countLabel(overview.collectedNotices, 'notice')} collected · {countLabel(overview.openInvestigations, 'investigation')} open</p>
+              <strong>{manager
+                ? `Possible matches rose ${overview.previousCandidateMatches && overview.previousCandidateMatches > 0
+                  ? Math.round((overview.candidateMatches - overview.previousCandidateMatches) /
+                    overview.previousCandidateMatches * 100) : 0}% this period.`
+                : caseInsight(overview.casesClosed, overview.previousCasesClosed, compare, periodLabel)}</strong>
+              {manager ? overview.sourceIssue && <p>One source ({overview.sourceIssue.source}) did not collect on{' '}
+                {new Date(`${overview.sourceIssue.date}T12:00:00Z`).toLocaleDateString('en-US', {
+                  timeZone: 'America/Toronto', month: 'short', day: 'numeric',
+                })}, so some numbers may be incomplete.</p>
+                : <p>{countLabel(overview.collectedNotices, 'notice')} collected · {countLabel(overview.openInvestigations, 'investigation')} open</p>}
             </div>
-            <button type="button" onClick={() => setTab('match-quality')}>See match quality →</button>
+            {(!manager || overview.sourceIssue) && <button type="button"
+              onClick={() => setTab(manager ? 'sources' : 'match-quality')}>
+              {manager ? 'Open Sources →' : 'See match quality →'}</button>}
           </div>}
 
           <div className="statistics-cards">
             {cards.map((card) => {
-              const good = card.days ? (card.previous !== null && card.value !== null && card.value <= card.previous)
+              const good = card.mode === 'days' ? (card.previous !== null && card.value !== null && card.value <= card.previous)
                 : (card.previous !== null && card.value !== null && card.value >= card.previous)
               return <div className="statistics-card" key={card.label}>
                 <h2>{card.label}</h2>
                 <div className="statistics-card-body">
                   <div className="statistics-card-numbers">
-                    <strong>{card.value === null ? '—' : card.days ? `${card.value.toFixed(1)} days` : card.value}</strong>
-                    {overview?.hasData && compare && changeChip(card.value, card.previous, card.days)}
+                    <strong>{card.value === null ? '—' : card.mode === 'days'
+                      ? `${card.value.toFixed(1)} days` : card.value.toLocaleString()}</strong>
+                    {overview?.hasData && compare && changeChip(card.value, card.previous, card.mode,
+                      'precision' in card ? card.precision : undefined)}
                   </div>
                   {overview?.hasData && card.sparkline.length > 1 && <Sparkline values={card.sparkline} good={good} />}
                 </div>
@@ -298,19 +357,23 @@ export default function StatisticsPage({ user, getAccessToken }: { user: User; g
           </div>
 
           {overview?.hasData && overview.series.length > 0 && <div className="statistics-charts-row">
-            <CasesChart series={overview.series} assigned={overview.casesAssigned} closed={overview.casesClosed}
+            <CasesChart series={overview.series} manager={manager}
+              firstTotal={manager ? overview.candidateMatches : overview.casesAssigned}
+              secondTotal={manager ? overview.deathConfirmed : overview.casesClosed}
               range={dateRange.current}
               period={period === '7d' ? 'one point per day' : period === '30d' ? 'one point every 2 days' : 'one point per week'} />
-            <MatchesDonut total={overview.candidateMatches} breakdown={overview.matchBreakdown} />
+            <MatchesDonut total={overview.candidateMatches} breakdown={overview.matchBreakdown} manager={manager} />
           </div>}
 
-          {overview?.hasData && <section className="statistics-funnel" aria-label="My match funnel">
+          {overview?.hasData && <section className={'statistics-funnel' + (manager ? ' manager' : '')}
+            aria-label={manager ? 'Match funnel' : 'My match funnel'}>
             <div className="statistics-funnel-head">
-              <div><h2>My match funnel</h2><p>How many matches move from one stage to the next</p></div>
+              <div><h2>{manager ? 'Match funnel' : 'My match funnel'}</h2>
+                <p>How many matches move from one stage to the next</p></div>
               <Link to="/investigations">View cases →</Link>
             </div>
             <div className="statistics-funnel-stages">
-              {funnelStages(overview.funnel, overview.previousFunnel, compare)}
+              {funnelStages(overview, compare, manager)}
             </div>
           </section>}
 

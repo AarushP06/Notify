@@ -14,14 +14,14 @@ const totals = {
   casesAssigned: 31, casesClosed: 27, deathConfirmed: 18,
   previousCasesAssigned: 27, previousCasesClosed: 24, previousDeathConfirmed: 16,
   series: [
-    { startDate: '2026-11-30', date: '2026-12-01', notices: 60, matches: 12, assigned: 10, closed: 8 },
-    { startDate: '2026-12-02', date: '2026-12-03', notices: 64, matches: 14, assigned: 11, closed: 10 },
-    { startDate: '2026-12-04', date: '2026-12-05', notices: 62, matches: 12, assigned: 10, closed: 9 },
+    { startDate: '2026-11-30', date: '2026-12-01', notices: 60, matches: 12, assigned: 10, closed: 8, confirmed: 6 },
+    { startDate: '2026-12-02', date: '2026-12-03', notices: 64, matches: 14, assigned: 11, closed: 10, confirmed: 6 },
+    { startDate: '2026-12-04', date: '2026-12-05', notices: 62, matches: 12, assigned: 10, closed: 9, confirmed: 6 },
   ],
   matchBreakdown: { transferred: 16, deathConfirmed: 2, underReview: 15, falsePositive: 3, notReviewedYet: 2 },
   funnel: { matchesAssigned: 38, reviewed: 36, deathConfirmed: 18, transferred: 16 },
   previousFunnel: { matchesAssigned: 31, reviewed: 29, deathConfirmed: 16, transferred: 14 },
-  lastUpdated: '2026-12-05', hasData: true, sample: true,
+  lastUpdated: '2026-12-05', hasData: true, sample: true, sourceIssue: null,
 }
 const empty = {
   collectedNotices: 0, candidateMatches: 0, openInvestigations: 0,
@@ -32,11 +32,29 @@ const empty = {
   series: [], matchBreakdown: { transferred: 0, deathConfirmed: 0, underReview: 0,
     falsePositive: 0, notReviewedYet: 0 },
   funnel: { matchesAssigned: 0, reviewed: 0, deathConfirmed: 0, transferred: 0 },
-  previousFunnel: null, lastUpdated: null, hasData: false, sample: false,
+  previousFunnel: null, lastUpdated: null, hasData: false, sample: false, sourceIssue: null,
+}
+const team = {
+  ...totals,
+  collectedNotices: 1284, candidateMatches: 212, openInvestigations: 27,
+  avgDaysToClose: 4.2, previousCollectedNotices: 1187,
+  previousCandidateMatches: 189, previousAvgDaysToClose: 4.8,
+  casesAssigned: 0, casesClosed: 0, deathConfirmed: 94,
+  previousCasesAssigned: 0, previousCasesClosed: 0, previousDeathConfirmed: 88,
+  series: [
+    { startDate: '2026-11-30', date: '2026-12-01', notices: 420, matches: 70, assigned: 0, closed: 0, confirmed: 30 },
+    { startDate: '2026-12-02', date: '2026-12-03', notices: 440, matches: 72, assigned: 0, closed: 0, confirmed: 32 },
+    { startDate: '2026-12-04', date: '2026-12-05', notices: 424, matches: 70, assigned: 0, closed: 0, confirmed: 32 },
+  ],
+  matchBreakdown: { transferred: 86, deathConfirmed: 8, underReview: 60,
+    falsePositive: 34, notReviewedYet: 24 },
+  funnel: { matchesAssigned: 212, reviewed: 188, deathConfirmed: 94, transferred: 86 },
+  previousFunnel: { matchesAssigned: 189, reviewed: 166, deathConfirmed: 88, transferred: 80 },
+  sourceIssue: { source: 'Legacy.com', date: '2026-12-04' },
 }
 
 function card(label: string) {
-  return screen.getByRole('heading', { name: label }).closest('.statistics-card') as HTMLElement
+  return screen.getByRole('heading', { name: label, level: 2 }).closest('.statistics-card') as HTMLElement
 }
 
 function response(status: number, body: unknown) {
@@ -80,11 +98,42 @@ describe('NTF-35 statistics dashboard', () => {
     expect(screen.getByRole('link', { name: 'View cases →' })).toHaveAttribute('href', '/investigations')
   })
 
-  it('uses the manager title and badge on the same layout', async () => {
+  it('renders the manager dashboard with team cards, chart, donut, funnel and Sources tab', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, team)))
     showPage(manager)
-    expect(await screen.findByRole('heading', { name: 'Cases over time' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Possible matches and confirmed deaths' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Statistics' })).toBeInTheDocument()
     expect(screen.getByText('Manager view')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Sources 1' })).toBeInTheDocument()
+    expect(screen.getByText('Possible matches rose 12% this period.')).toBeInTheDocument()
+    expect(screen.getByText('One source (Legacy.com) did not collect on Dec 4, so some numbers may be incomplete.')).toBeInTheDocument()
+    expect(within(card('Notices collected')).getByText('1,284')).toBeInTheDocument()
+    expect(within(card('Possible matches')).getByText('212')).toBeInTheDocument()
+    expect(within(card('Death confirmed')).getByText('94')).toBeInTheDocument()
+    expect(within(card('Avg. time to close')).getByText('4.2 days')).toBeInTheDocument()
+    expect(within(card('Notices collected')).getByText('+8.2%')).toHaveClass('good')
+    expect(within(card('Possible matches')).getByText('+12%')).toHaveClass('good')
+    expect(within(card('Death confirmed')).getByText('+6')).toHaveClass('good')
+    expect(within(card('Avg. time to close')).getByText('−0.6 d')).toHaveClass('good')
+    expect(screen.getByLabelText('Chart legend')).toHaveTextContent('Possible matches 212')
+    expect(screen.getByLabelText('Chart legend')).toHaveTextContent('Death confirmed 94')
+    expect(screen.getByRole('region', { name: 'Where possible matches are' })).toHaveTextContent('212 possible matches')
+    expect(screen.getByRole('region', { name: 'Match funnel' })).toHaveTextContent('Notices collected1,284')
+    expect(screen.getByRole('region', { name: 'Match funnel' })).toHaveTextContent('Possible matches212')
+    fireEvent.click(screen.getByRole('button', { name: 'Open Sources →' }))
+    expect(screen.getByRole('heading', { name: 'Sources' })).toBeInTheDocument()
+    expect(screen.getByText('Coming soon')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Match quality' }))
+    expect(screen.getByRole('heading', { name: 'Match quality' })).toBeInTheDocument()
+  })
+
+  it('omits the source warning line and link when the manager has no source issue', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, { ...team, sourceIssue: null })))
+    showPage(manager)
+    expect(await screen.findByText('Possible matches rose 12% this period.')).toBeInTheDocument()
+    expect(screen.queryByText(/did not collect/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open Sources →' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Sources 0' })).toBeInTheDocument()
   })
 
   it('shows the same inclusive date range in the heading and chart for every period', async () => {
@@ -134,17 +183,20 @@ describe('NTF-35 statistics dashboard', () => {
     expect(screen.getByRole('heading', { name: 'Cases over time' })).toBeInTheDocument()
   })
 
-  it('shows zero cards and hides charts, donut, funnel, banner and chips when empty', async () => {
+  it.each([employee, manager])('shows the empty state for $role', async (role) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, empty)))
-    showPage(manager)
+    showPage(role)
     expect(await screen.findByRole('heading', { name: 'No data available yet' })).toBeInTheDocument()
-    expect(within(card('Cases assigned to me')).getByText('0')).toBeInTheDocument()
-    expect(within(card('Cases closed')).getByText('0')).toBeInTheDocument()
-    expect(within(card('Death confirmed by me')).getByText('0')).toBeInTheDocument()
+    for (const label of role.role === 'MANAGER'
+      ? ['Notices collected', 'Possible matches', 'Death confirmed']
+      : ['Cases assigned to me', 'Cases closed', 'Death confirmed by me']) {
+      expect(within(card(label)).getByText('0')).toBeInTheDocument()
+    }
     expect(screen.getByText('—')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Cases over time chart' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Where my matches are' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'My match funnel' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Match funnel' })).not.toBeInTheDocument()
     expect(screen.queryByText(/notices collected ·/)).not.toBeInTheDocument()
     expect(screen.queryByText('vs prev.')).not.toBeInTheDocument()
     expect(screen.queryByText('Sample data')).not.toBeInTheDocument()
