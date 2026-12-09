@@ -415,6 +415,58 @@ destination** (`/transfers/destination`): a team, a delivery method and an addre
 To try it locally as a manager, run the backend with the `dev` profile and
 `NOTIFY_DEV_USER_ROLE=MANAGER` (see `application-dev.yaml`).
 
+## Submit a support ticket (NTF-42 / US-06.6)
+
+Registered, signed-in clients open **Submit a support ticket** in the client navigation
+at `/support/new`. Subject and description are required (including whitespace-only
+validation), with limits of 200 and 5,000 characters. Errors identify the field and
+retain entered data. Successful submission displays the actual persisted ticket number.
+
+`POST /api/support-tickets` requires the existing Auth0 CLIENT authority and a local
+`client_account` matching the authenticated subject. Staff receive 403; anonymous
+requests receive 401. The JSON request contains only `subject` and `description`.
+HTTP 201 returns `{"ticketNumber":"SUP-000001"}`; HTTP 400 uses the existing
+ProblemDetail `fieldErrors` convention. A missing local client account returns 403.
+The existing stateless bearer-token security/CSRF policy is unchanged.
+
+Flyway `V20261208120000__ntf_42_create_support_ticket.sql` adds `support_ticket`
+with a client foreign key, required fields, UTC timestamp and unique database-generated
+number. PostgreSQL derives `SUP-` plus the identity padded to at least six digits;
+identity allocation supports concurrency and can leave gaps after failed transactions.
+
+Milestone 2/support Figma/schema details are not present in this checkout. The endpoint
+reuses the existing role matrix; the page reuses PublicShell and existing design tokens.
+The field limits, generated number and minimal schema are documented MVP decisions.
+No ticket lifecycle/status is added without an agreed model. Localization is not yet
+implemented in the application (the EN/FR display is static), so this page follows the
+existing English form convention; French remains a dependency on the team's localization work.
+
+Run backend verification with `cd notify-backend` then `.\mvnw.cmd -B -ntp verify`.
+Run frontend checks from `frontend`: `npm ci`, `npm run lint`, `npm test`,
+`npm run test:coverage`, `npm run build`. Backend integration tests require Docker.
+
+The real HTTPS browser tests use a separate PostgreSQL database and the **existing dev
+authentication profile**. Never load this override in production. From the repository root:
+
+```powershell
+$env:APP_PORT = '18080'
+$env:HTTPS_PORT = '18443'
+docker compose -p ntf42-e2e -f compose.yaml -f compose.support-test.yaml config --quiet
+docker compose -p ntf42-e2e -f compose.yaml -f compose.support-test.yaml up --build -d --wait --wait-timeout 180
+cd frontend
+# Trust your existing mkcert CA; use its actual rootCA.pem path on your machine.
+$env:NODE_EXTRA_CA_CERTS = Join-Path $env:LOCALAPPDATA 'mkcert\rootCA.pem'
+$env:PLAYWRIGHT_HTML_OUTPUT_DIR = 'playwright-report-support'
+npm run test:e2e -- support-ticket.spec.ts --output=test-results/support
+```
+
+Playwright seeds only a synthetic account in `ntf42_e2e`, checks the real API and
+PostgreSQL rows, and runs both scenarios on desktop Chromium and Pixel 7 emulation.
+The normal HTTPS regression suite uses `npm run test:e2e -- https.spec.ts` with the
+normal stack at 8443. Running unfiltered E2E requires both stacks. CI runs both suites.
+Remove the two port environment variables before starting the normal stack again.
+Stop the isolated project with the same Compose arguments plus `stop`; retain volumes.
+
 ## Stop, restart and preserve data
 
 ```sh
@@ -577,7 +629,7 @@ docker compose port db 5432
 cd frontend
 $env:NODE_EXTRA_CA_CERTS = $caFile
 npx playwright install chromium
-npm run test:e2e
+npm run test:e2e -- https.spec.ts
 ```
 
 Expected: HTTP **308**, Location
@@ -601,7 +653,7 @@ curl --fail --cacert "$(mkcert -CAROOT)/rootCA.pem" -i https://localhost:8443/ap
 openssl x509 -in .certs/localhost.pem -noout -dates -ext subjectAltName
 cd frontend
 npx playwright install chromium
-NODE_EXTRA_CA_CERTS="$(mkcert -CAROOT)/rootCA.pem" npm run test:e2e
+NODE_EXTRA_CA_CERTS="$(mkcert -CAROOT)/rootCA.pem" npm run test:e2e -- https.spec.ts
 ```
 
 Playwright runs two NTF-7 test cases on **desktop Chromium** and **Pixel 7 Chromium

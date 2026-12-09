@@ -9,6 +9,7 @@
 *.pfx
 *.jks
 **/playwright-report/
+**/playwright-report-support/
 **/test-results/
 
 # IDE settings

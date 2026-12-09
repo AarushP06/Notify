@@ -104,7 +104,7 @@ def main():
                       flush=True)
             run(compose + ['up', '-d', '--wait', '--wait-timeout', '180'])
             # The marker is the actual database password here, not an unused environment value.
-            run([npm, 'run', 'test:e2e'], root / 'frontend')
+            run([npm, 'run', 'test:e2e', '--', 'https.spec.ts', 'secrets.spec.ts'], root / 'frontend')
             logs = subprocess.check_output(compose + ['logs', '--no-color'], cwd=root, env=env)
             assert marker.encode() not in logs, 'Synthetic database password leaked into stack logs'
             print('PASS: isolated HTTPS/database stack, desktop/mobile tests and log non-disclosure', flush=True)
