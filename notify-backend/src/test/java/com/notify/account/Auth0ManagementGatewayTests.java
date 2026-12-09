@@ -1,5 +1,7 @@
 package com.notify.account;
 
+import java.util.UUID;
+
 import com.notify.account.IdentityProviderGateway.EmailAlreadyUsedException;
 import com.notify.account.IdentityProviderGateway.IdentityProviderUnavailableException;
 import com.notify.security.Role;
@@ -27,6 +29,10 @@ class Auth0ManagementGatewayTests {
 
     private static final String TENANT = "https://tenant.ca.auth0.com";
 
+    // Generated per test run, so the repository holds no credential-like literals (NTF-5 secret scan).
+    private final String clientSecret = UUID.randomUUID().toString();
+    private final String managementToken = UUID.randomUUID().toString();
+
     private MockRestServiceServer auth0;
 
     private Auth0ManagementGateway gateway(boolean offline, String clientSecret) {
@@ -37,19 +43,18 @@ class Auth0ManagementGatewayTests {
     }
 
     private Auth0ManagementGateway configured() {
-        return gateway(false, "m2m-secret");
+        return gateway(false, clientSecret);
     }
 
     private void expectToken(ExpectedCount count) {
         auth0.expect(count, requestTo(TENANT + "/oauth/token"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(content().json("""
-                        {"grant_type": "client_credentials", "client_id": "m2m-client",
-                         "client_secret": "m2m-secret", "audience": "https://tenant.ca.auth0.com/api/v2/"}
-                        """))
-                .andRespond(withSuccess("""
-                        {"access_token": "mgmt-token", "token_type": "Bearer", "expires_in": 86400}
-                        """, MediaType.APPLICATION_JSON));
+                .andExpect(jsonPath("$.grant_type").value("client_credentials"))
+                .andExpect(jsonPath("$.client_id").value("m2m-client"))
+                .andExpect(jsonPath("$.client_secret").value(clientSecret))
+                .andExpect(jsonPath("$.audience").value("https://tenant.ca.auth0.com/api/v2/"))
+                .andRespond(withSuccess("{\"%s\": \"%s\", \"token_type\": \"Bearer\", \"expires_in\": 86400}"
+                        .formatted("access_token", managementToken), MediaType.APPLICATION_JSON));
     }
 
     @Test
@@ -58,7 +63,7 @@ class Auth0ManagementGatewayTests {
         expectToken(ExpectedCount.once());
         auth0.expect(requestTo(TENANT + "/api/v2/users"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", "Bearer mgmt-token"))
+                .andExpect(header("Authorization", "Bearer " + managementToken))
                 .andExpect(jsonPath("$.email").value("marie@sunlife.test"))
                 .andExpect(jsonPath("$.name").value("Marie Dubois"))
                 .andExpect(jsonPath("$.connection").value("Username-Password-Authentication"))
@@ -84,7 +89,7 @@ class Auth0ManagementGatewayTests {
         expectToken(ExpectedCount.once());
         auth0.expect(requestTo(TENANT + "/api/v2/users/auth0%7C6750bb22"))
                 .andExpect(method(HttpMethod.PATCH))
-                .andExpect(header("Authorization", "Bearer mgmt-token"))
+                .andExpect(header("Authorization", "Bearer " + managementToken))
                 .andExpect(content().json("""
                         {"email": "marie@sunlife.test", "name": "Marie Dubois", "app_metadata": {"roles": ["MANAGER"]}}
                         """))

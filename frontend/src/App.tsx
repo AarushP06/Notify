@@ -103,11 +103,9 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         <Route path="support" element={<PlaceholderPage title="Support" />} />
         <Route path="support/new" element={<Navigate to="/access-denied" replace />} />
         <Route element={<ManagerOnly user={user} />}>
-          <Route path="accounts" element={<PlaceholderPage title="Accounts" />} />
+          <Route path="accounts" element={<AccountsPage getAccessToken={clientAuth?.getAccessToken} />} />
           <Route path="transfers" element={<TransfersPage />} />
           <Route path="transfers/destination" element={<TransferDestinationPage />} />
-          <Route path="accounts" element={<AccountsPage getAccessToken={clientAuth?.getAccessToken} />} />
-          <Route path="transfers" element={<PlaceholderPage title="Transfers" />} />
         </Route>
         <Route path="access-denied" element={<MessagePage title="Access denied" message="You don't have permission to view this page." />} />
         <Route path="*" element={<MessagePage title="Page not found" message="We couldn't find the page you're looking for." />} />

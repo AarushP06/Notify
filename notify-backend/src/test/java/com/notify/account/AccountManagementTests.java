@@ -74,7 +74,8 @@ class AccountManagementTests {
     private JwtDecoder jwtDecoder;
 
     private RequestPostProcessor signedInAs(String subject, String... roles) {
-        String token = "token-for-" + subject.replaceAll("[^A-Za-z0-9]", "-");
+        // Random per call, like ClientRegistrationTests: no credential-like literals in the repository.
+        String token = UUID.randomUUID().toString();
         var jwt = Jwt.withTokenValue(token).header("alg", "RS256").subject(subject);
         if (roles.length > 0) jwt.claim("https://notify.local/roles", List.of(roles));
         when(jwtDecoder.decode(token)).thenReturn(jwt.build());
