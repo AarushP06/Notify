@@ -1,4 +1,37 @@
 services:
+  proxy:
+    image: caddy:2-alpine
+    ports:
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8080}:80"
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-8443}:443"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      HTTPS_PORT: ${HTTPS_PORT:-8443}
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - type: bind
+        source: ${TLS_CERT_FILE:-./.certs/localhost.pem}
+        target: /run/tls/cert.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${TLS_KEY_FILE:-./.certs/localhost-key.pem}
+        target: /run/tls/key.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:2019/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - edge
+
   app:
     build:
       context: .
@@ -7,9 +40,10 @@ services:
         VITE_AUTH0_DOMAIN: ${AUTH0_DOMAIN:-}
         VITE_AUTH0_CLIENT_ID: ${AUTH0_CLIENT_ID:-}
         VITE_AUTH0_AUDIENCE: ${AUTH0_AUDIENCE:-}
-    ports:
-      - "127.0.0.1:${APP_PORT:-8080}:8080"
     environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_REQUEST_HEADER_FORWARDED_STRATEGY: framework
+      NOTIFY_SECURITY_HSTS_MAX_AGE: ${HSTS_MAX_AGE:-0}
       DB_HOST: db
       DB_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-notify}
@@ -31,6 +65,7 @@ services:
       start_period: 60s
       retries: 5
     networks:
+      - edge
       - notify
 
   db:
@@ -54,4 +89,6 @@ volumes:
   postgres_data:
 
 networks:
+  edge:
   notify:
+    internal: true

@@ -3,8 +3,9 @@ spring:
     name: notify-backend
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${POSTGRES_DB:notify}
-    username: ${POSTGRES_USER}
-    password: ${POSTGRES_PASSWORD}
+    # Blank defaults let startup validation name the missing variable without printing values.
+    username: ${POSTGRES_USER:}
+    password: ${POSTGRES_PASSWORD:}
     hikari:
       connection-timeout: 3000
       validation-timeout: 1000
@@ -47,6 +48,21 @@ spring:
 
 server:
   port: 8080
+  # Host/IDE development is loopback-only. Compose overrides the bind address.
+  address: 127.0.0.1
+  request:
+    header:
+      forwarded:
+        # Enabled only by Compose, where the app has no published port and Caddy
+        # removes client-supplied forwarding headers at the trust boundary.
+        strategy: none
+  servlet:
+    session:
+      cookie:
+        secure: true
+        http-only: true
+        same-site: lax
+        path: /
 
 notify:
   timezone: ${NOTIFY_TIMEZONE:America/Toronto}

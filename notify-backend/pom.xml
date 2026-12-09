@@ -32,6 +32,7 @@
         <tomcat.version>11.0.29</tomcat.version>
         <postgresql.version>42.7.15</postgresql.version>
         <commons-codec.version>1.23.0</commons-codec.version>
+        <hibernate.version>7.4.17.Final</hibernate.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -142,6 +143,21 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.14</version>
+                <executions>
+                    <execution>
+                        <goals><goal>prepare-agent</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals><goal>report</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

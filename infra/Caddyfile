@@ -1,0 +1,37 @@
+{
+	admin off
+	auto_https off
+	# Only TCP is published; do not advertise an unreachable HTTP/3 UDP endpoint.
+	servers {
+		protocols h1 h2
+	}
+}
+
+# A fixed, operator-configured destination prevents Host-header open redirects.
+http://:80 {
+	redir https://{$PUBLIC_HOST:localhost}:{$HTTPS_PORT:8443}{uri} 308
+}
+
+https://{$PUBLIC_HOST:localhost}:443 {
+	tls /run/tls/cert.pem /run/tls/key.pem {
+		protocols tls1.2 tls1.3
+	}
+	route {
+		# Remove client input before reverse_proxy constructs trusted headers.
+		# A wildcard header_up deletion would also delete its newly set headers.
+		request_header -Forwarded
+		request_header -X-Forwarded-*
+		reverse_proxy app:8080 {
+			header_up Host {$PUBLIC_HOST:localhost}:{$HTTPS_PORT:8443}
+			header_up X-Forwarded-Host {$PUBLIC_HOST:localhost}:{$HTTPS_PORT:8443}
+			header_up X-Forwarded-Port {$HTTPS_PORT:8443}
+			header_up X-Forwarded-Proto https
+		}
+	}
+}
+
+# Container liveness only; this listener is never published to the host.
+http://127.0.0.1:2019 {
+	bind 127.0.0.1
+	respond /health 200
+}

@@ -56,6 +56,20 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned secret scanner
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --location https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt -o "$RUNNER_TEMP/gitleaks_checksums.txt"
+          cd "$RUNNER_TEMP"
+          grep ' gitleaks_8.30.1_linux_x64.tar.gz$' gitleaks_checksums.txt | sed 's|gitleaks_8.30.1_linux_x64.tar.gz|gitleaks.tar.gz|' | sha256sum --check
+          tar -xzf gitleaks.tar.gz gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Scan repository and test secret policy
+        run: python ../scripts/scan-secrets.py --self-test
       # verify compiles, runs the unit and integration tests (Testcontainers
       # starts PostgreSQL using the runner's Docker) and packages the jar.
       - name: Build and test
@@ -76,15 +90,54 @@ jobs:
     env:
       POSTGRES_DB: notify
       POSTGRES_USER: notify_ci
-      POSTGRES_PASSWORD: ci-only-password
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Generate isolated database secret
+        run: |
+          value="$(openssl rand -hex 32)"
+          echo "::add-mask::$value"
+          echo "POSTGRES_PASSWORD=$value" >> "$GITHUB_ENV"
+          echo "E2E_BACKEND_SECRET_MARKER=$value" >> "$GITHUB_ENV"
+      - name: Create trusted localhost TLS certificate
+        env:
+          TRUST_STORES: system,nss
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mkcert libnss3-tools
+          mkdir -p "$HOME/.pki/nssdb"
+          if [ ! -f "$HOME/.pki/nssdb/cert9.db" ]; then
+            certutil -N --empty-password -d "sql:$HOME/.pki/nssdb"
+          fi
+          mkcert -install
+          mkdir -p .certs
+          mkcert -cert-file .certs/localhost.pem -key-file .certs/localhost-key.pem localhost 127.0.0.1 ::1
+          echo "NODE_EXTRA_CA_CERTS=$(mkcert -CAROOT)/rootCA.pem" >> "$GITHUB_ENV"
       - name: Validate Compose file
         run: docker compose config --quiet
       - name: Start the full stack
         run: docker compose up --build -d --wait --wait-timeout 180
       - name: Check the application answers
-        run: curl --fail --silent --show-error http://127.0.0.1:8080/api/status
+        run: |
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8080/api/status)" = 308
+          curl --fail --silent --show-error --cacert "$(mkcert -CAROOT)/rootCA.pem" https://localhost:8443/api/status
+      - name: Desktop and mobile HTTPS end-to-end tests
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Upload browser test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: https-e2e-report
+          path: frontend/playwright-report/
+          if-no-files-found: ignore
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --no-color

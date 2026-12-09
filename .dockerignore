@@ -17,7 +17,23 @@
 **/.env.*
 **/*.pem
 **/*.key
+**/.certs
+**/*.p12
+**/*.pfx
+**/*.jks
+**/playwright-report
+**/test-results
+frontend/e2e
 notify-backend/src/main/resources/static
 notify-backend/HELP.md
 README.md
 docs
+
+# Local tooling never belongs in the runtime build context.
+scripts
+**/*.keystore
+**/.run
+**/id_rsa
+**/id_dsa
+**/id_ecdsa
+**/id_ed25519
