@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import type { User } from './auth'
 import StatusIndicator from './StatusIndicator'
@@ -33,7 +34,40 @@ function NavigationItem({ label, to, icon }: { label: string; to: string; icon: 
   )
 }
 
-function Sidebar({ user }: { user: User }) {
+/**
+ * NTF-16: sign-out at the end of the user panel (Figma "Sidebar / User", which goes back to
+ * "Start / Sign in"). Without Auth0 (local dev user) there is no session to end, so it stays disabled.
+ */
+function SignOutButton({ onSignOut }: { onSignOut?: () => void }) {
+  const [signingOut, setSigningOut] = useState(false)
+  if (!onSignOut) {
+    return (
+      <span className="sign-out-tooltip" title="Sign-out needs Auth0 (not configured)">
+        <button className="sign-out-button" type="button" disabled aria-label="Sign out, unavailable without Auth0">
+          <img src={signOutIcon} alt="" />
+        </button>
+      </span>
+    )
+  }
+  return (
+    <button
+      className="sign-out-button"
+      type="button"
+      title="Sign out"
+      aria-label="Sign out"
+      disabled={signingOut}
+      onClick={() => {
+        // One click is enough: the page leaves for Auth0's logout endpoint.
+        setSigningOut(true)
+        onSignOut()
+      }}
+    >
+      <img src={signOutIcon} alt="" />
+    </button>
+  )
+}
+
+function Sidebar({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
   const initials = user.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0].toUpperCase()).join('')
   return (
     <aside className="sidebar">
@@ -64,23 +98,19 @@ function Sidebar({ user }: { user: User }) {
         <div className="user-panel">
           <span className="avatar" aria-hidden="true">{initials}</span>
           <span className="user-detail"><strong>{user.name}</strong><small>{user.role === 'MANAGER' ? 'Manager' : 'Employee'}</small></span>
-          <span className="sign-out-tooltip" title="Sign-out comes with sign-in (NTF-21)">
-            <button className="sign-out-button" type="button" disabled aria-label="Sign out, unavailable until NTF-21">
-              <img src={signOutIcon} alt="" />
-            </button>
-          </span>
+          <SignOutButton onSignOut={onSignOut} />
         </div>
       </div>
     </aside>
   )
 }
 
-export default function AppShell({ user }: { user: User }) {
+export default function AppShell({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
   const { pathname } = useLocation()
   const title = pageTitles[pathname] ?? 'Page not found'
   return (
     <div className="app-shell">
-      <Sidebar user={user} />
+      <Sidebar user={user} onSignOut={onSignOut} />
       <div className="main-column">
         <header className="top-bar"><span className="top-bar-title">{title}</span><StatusIndicator /></header>
         <main className="page-content"><Outlet /></main>
