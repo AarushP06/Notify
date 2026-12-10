@@ -109,3 +109,18 @@ describe('Scenario 2: invalid address', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Only a manager can change the transfer destination.')
   })
 })
+
+describe('Signed-in manager (Auth0)', () => {
+  it('sends the access token when loading and saving the destination', async () => {
+    const fetch = mockApi(json(404), json(201, savedDestination))
+    const getAccessToken = vi.fn().mockResolvedValue('manager-token')
+    render(<TransferDestinationPage getAccessToken={getAccessToken} />)
+
+    fireEvent.change(await screen.findByLabelText('Delivery address'), { target: { value: 'policy.admin@sunlife.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save destination' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Destination saved.')
+
+    const headers = fetch.mock.calls.map(([, init]) => new Headers(init?.headers).get('Authorization'))
+    expect(headers).toEqual(['Bearer manager-token', 'Bearer manager-token'])
+  })
+})

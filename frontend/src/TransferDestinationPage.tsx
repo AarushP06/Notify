@@ -1,5 +1,6 @@
-import { useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import type { FormEvent } from 'react'
+import type { GetAccessToken } from './auth'
 import chevronDown from './assets/icons/chevron-down.svg'
 import './TransferDestinationPage.css'
 
@@ -62,8 +63,15 @@ function Select({ id, label, options, value, error, onChange }: {
 }
 
 /** NTF-24: a manager chooses where confirmed-death transfers are sent. */
-export default function TransferDestinationPage() {
+export default function TransferDestinationPage({ getAccessToken }: { getAccessToken?: GetAccessToken }) {
   const id = useId()
+  // Sends the signed-in user's Auth0 token, so the API can check the MANAGER role.
+  const api = useCallback(async (url: string, init: RequestInit = {}) => {
+    const token = getAccessToken ? await getAccessToken().catch(() => undefined) : undefined
+    const headers = new Headers(init.headers)
+    if (token) headers.set('Authorization', `Bearer ${token}`)
+    return fetch(url, { ...init, headers, cache: 'no-store' })
+  }, [getAccessToken])
   const [load, setLoad] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
   const [saved, setSaved] = useState<Destination | null>(null)
@@ -77,7 +85,7 @@ export default function TransferDestinationPage() {
     let active = true
     async function loadDestination() {
       try {
-        const response = await fetch('/api/transfer-destinations/current', { cache: 'no-store' })
+        const response = await api('/api/transfer-destinations/current')
         if (!active) return
         if (response.status === 404) {
           setSaved(null)
@@ -96,7 +104,7 @@ export default function TransferDestinationPage() {
     }
     void loadDestination()
     return () => { active = false }
-  }, [attempt])
+  }, [attempt, api])
 
   function change(field: Field, value: string) {
     setForm((current) => ({ ...current, [field]: value }))
@@ -116,9 +124,8 @@ export default function TransferDestinationPage() {
     setFormError(null)
     setConfirmation(null)
     try {
-      const response = await fetch('/api/transfer-destinations', {
+      const response = await api('/api/transfer-destinations', {
         method: 'POST',
-        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       })
