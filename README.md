@@ -272,10 +272,13 @@ configured and signed-in API calls fail. To enable it, create in an Auth0 **dev*
    enabled for this application. In its URLs tab add `https://localhost:8443` and
    `http://localhost:5173` (one per entry) to Allowed Callback URLs, Allowed
    Logout URLs and Allowed Web Origins.
-   The callback and logout return URL are exactly `window.location.origin`
-   (no extra callback path). For deployment add the actual canonical HTTPS origin
-   to all three lists. Remove the old `http://localhost:8080` entry when the team
-   no longer uses it. Dashboard changes require the Auth0 ticket owner; no external
+   The callback URL is exactly `window.location.origin` (no extra callback path).
+   Logout returns to the origin for clients and to `<origin>/sign-in` for staff
+   (NTF-16), so also add `http://localhost:8080/sign-in` and
+   `http://localhost:5173/sign-in` to Allowed Logout URLs. For deployment add the
+   actual canonical HTTPS origin to all three lists, plus `<origin>/sign-in` to
+   Allowed Logout URLs. Remove the old `http://localhost:8080` entries when the team
+   no longer uses them. Dashboard changes require the Auth0 ticket owner; no external
    settings are changed by NTF-7.
 3. In the application's **API Access** tab, edit the API and click **Grant Access**
    for user-delegated access. Without it Auth0 answers
@@ -299,7 +302,7 @@ For the Vite dev server, put `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID` and
 Until Auth0 is configured, requests carrying a token fail with HTTP 500 because
 the placeholder issuer cannot be reached; requests without a token get 401.
 
-## Staff sign-in with Auth0 (NTF-21)
+## Staff sign-in and sign-out with Auth0 (NTF-21, NTF-16)
 
 **Sign in** (`/sign-in`, the Figma "Start / Sign in" frame, opened from **Staff sign in**):
 the person enters their email and presses **Sign in**, which opens Auth0 Universal Login
@@ -317,6 +320,13 @@ Staff roles come from Auth0 RBAC: create the roles `EMPLOYEE` and `MANAGER` (Use
 Management > Roles), assign them to staff users, and deploy the post-login Action in
 `auth0/actions/add-notify-roles.js` (instructions in the file). Without it every Auth0
 user is a CLIENT.
+
+**Sign out** (the icon at the end of the staff sidebar's user panel; **Sign out** in the
+public header for clients) calls Auth0's logout: the SDK deletes the cached tokens and
+Auth0 ends its session, then returns staff to `/sign-in` and clients to `/`. Afterwards
+protected pages show the public site (no token, `/api/me` answers 401), the API rejects
+calls without a valid token (401/403), and pages restored by the Back button are
+reloaded so they check the session again.
 ## Secrets and environment configuration (NTF-5)
 
 Secrets stay in local process environments or protected deployment configuration;

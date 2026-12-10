@@ -1,18 +1,33 @@
 import { useAuth0 } from '@auth0/auth0-react'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import App from './App'
 import type { ClientAuth } from './App'
 import { signInErrorMessage } from './signInError'
 
-/** The app with Auth0 sign-in: clients (NTF-4) and staff (NTF-21). Used only when Auth0 is configured. */
+/**
+ * The app with Auth0 sign-in: clients (NTF-4) and staff (NTF-21), and sign-out (NTF-16).
+ * Used only when Auth0 is configured.
+ */
 export default function Auth0App() {
   const { isLoading, isAuthenticated, error, getAccessTokenSilently, loginWithRedirect, logout } = useAuth0()
+
+  // NTF-16: after signing out, the browser's Back button can restore a signed-in page from the
+  // back/forward cache without running any code. Reload it so the app checks the session again.
+  useEffect(() => {
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) window.location.reload()
+    }
+    window.addEventListener('pageshow', onPageShow)
+    return () => window.removeEventListener('pageshow', onPageShow)
+  }, [])
 
   const clientAuth = useMemo<ClientAuth>(() => ({
     getAccessToken: isAuthenticated ? () => getAccessTokenSilently() : undefined,
     // NTF-21: Auth0 Universal Login checks the password; Notify never sees it.
     signIn: (email) => void loginWithRedirect(email ? { authorizationParams: { login_hint: email } } : undefined),
-    signOut: () => void logout({ logoutParams: { returnTo: window.location.origin } }),
+    // NTF-16: logout() clears the tokens cached in localStorage and ends the Auth0 session, then
+    // Auth0 returns to this app. Every returnTo URL must be in Auth0's "Allowed Logout URLs".
+    signOut: (returnTo = '/') => void logout({ logoutParams: { returnTo: window.location.origin + returnTo } }),
     signInError: isAuthenticated ? null : signInErrorMessage(error),
   }), [isAuthenticated, error, getAccessTokenSilently, loginWithRedirect, logout])
 
