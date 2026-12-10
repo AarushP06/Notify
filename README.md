@@ -475,6 +475,25 @@ destination** (`/transfers/destination`): a team, a delivery method and an addre
 To try it locally as a manager, run the backend with the `dev` profile and
 `NOTIFY_DEV_USER_ROLE=MANAGER` (see `application-dev.yaml`).
 
+### Browser (E2E) tests for NTF-4 and NTF-24
+
+`client-registration.spec.ts` and `transfer-destination.spec.ts` run in the same isolated
+stack as the support-ticket tests (see below), on desktop Chromium and Pixel 7:
+
+```powershell
+cd frontend
+npm run test:e2e -- client-registration.spec.ts transfer-destination.spec.ts
+```
+
+- NTF-4: a valid registration shows "Your account is ready" and saves the client row; missing or
+  invalid details return 400, mark the fields and save nothing. In this stack only, Auth0 sign-up
+  is replaced by `DevIdentityProvider` (needs the `dev` profile **and**
+  `NOTIFY_DEV_IDENTITY_PROVIDER_ENABLED=true`), so no real Auth0 user is created.
+- NTF-24: the runner also starts `app-manager` (same image and database, dev user
+  `E2E Manager`, role MANAGER) on a free loopback port. The tests save a destination and check
+  the PostgreSQL row, reject an incomplete email in the page and the API, and check that a client
+  gets 403 and never sees the form.
+
 ## Submit a support ticket (NTF-42 / US-06.6)
 
 Registered, signed-in clients open **Submit a support ticket** in the client navigation

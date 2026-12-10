@@ -39,6 +39,12 @@ while (httpPort === (origin.port || '443') && !process.env.E2E_SUPPORT_HTTP_PORT
   httpPort = await availablePort()
 }
 if (httpPort === (origin.port || '443')) throw new Error('Support HTTP and HTTPS ports must differ')
+// NTF-24: a second app container signed in as a manager, reachable only on loopback.
+let managerPort = process.env.E2E_MANAGER_PORT ?? await availablePort()
+while ([httpPort, origin.port || '443'].includes(managerPort) && !process.env.E2E_MANAGER_PORT) {
+  managerPort = await availablePort()
+}
+if ([httpPort, origin.port || '443'].includes(managerPort)) throw new Error('Manager port must differ from the support ports')
 const env = {
   ...process.env,
   POSTGRES_DB: database,
@@ -56,6 +62,8 @@ const env = {
   E2E_SUPPORT_DB: database,
   E2E_SUPPORT_ORIGIN: origin.origin,
   E2E_SUPPORT_ENV_FILE: '',
+  E2E_MANAGER_PORT: managerPort,
+  E2E_MANAGER_ORIGIN: `http://localhost:${managerPort}`,
 }
 await access(env.TLS_CERT_FILE)
 await access(env.TLS_KEY_FILE)
