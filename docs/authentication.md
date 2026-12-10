@@ -1,0 +1,128 @@
+[← Back to README](../README.md)
+
+# Authentication
+
+## Client registration with Auth0 (NTF-4)
+
+A visitor opens **Create account** (`/register`), a page built like the Figma
+"Start / Login – client" screen, and enters first name, last name, email, password
+and an optional phone number. `POST /api/clients/register` (public) validates the
+details, creates the login in Auth0 through the database connection's sign-up
+endpoint (`/dbconnections/signup`, no secret needed), then saves the client account
+in PostgreSQL linked to the Auth0 user ID (`auth0|...`). The visitor then signs in
+on Auth0's login page with the email pre-filled. Signing in loads the account from
+`GET /api/clients/me` (404 means signed in but not a registered client).
+
+Missing or invalid details return HTTP 400 with a `fieldErrors` object, which the
+page shows under each field; no account is created. A password Auth0 rejects or an
+email already in use is shown the same way. If Auth0 cannot be reached the API
+returns 503.
+
+Roles: an Auth0 token is a **CLIENT** unless its `https://notify.local/roles` claim
+(set `AUTH0_ROLES_CLAIM` to change it) lists `EMPLOYEE` or `MANAGER`. The Auth0 Action
+in `auth0/actions/add-notify-roles.js` (NTF-21) puts staff roles in that claim. A claim with no known role (a typo
+like `MANGER`) gives no access at all (403). A user with several roles is shown with the
+highest one (MANAGER, then EMPLOYEE, then CLIENT).
+
+If the database fails right after Auth0 created the login, the app logs
+`Orphaned Auth0 user auth0|...`. Delete that user in Auth0 (User Management > Users) so
+the person can register again.
+
+Without Auth0 settings the app still starts: the page says registration is not
+configured and signed-in API calls fail. To enable it, create in an Auth0 **dev** tenant:
+
+1. An **API** with identifier e.g. `https://api.notify.local` (the audience).
+   In its Settings, turn on **Allow Offline Access** (refresh tokens keep users
+   signed in across page reloads).
+2. A **Single Page Application**. Under Authentication > Database, the
+   `Username-Password-Authentication` connection must have sign-ups enabled and be
+   enabled for this application. In its URLs tab add `https://localhost:8443` and
+   `http://localhost:5173` (one per entry) to Allowed Callback URLs, Allowed
+   Logout URLs and Allowed Web Origins.
+   The callback URL is exactly `window.location.origin` (no extra callback path).
+   Logout returns to the origin for clients and to `<origin>/sign-in` for staff
+   (NTF-16), so also add `http://localhost:8080/sign-in` and
+   `http://localhost:5173/sign-in` to Allowed Logout URLs. For deployment add the
+   actual canonical HTTPS origin to all three lists, plus `<origin>/sign-in` to
+   Allowed Logout URLs. Remove the old `http://localhost:8080` entries when the team
+   no longer uses them. Dashboard changes require the Auth0 ticket owner; no external
+   settings are changed by NTF-7.
+3. In the application's **API Access** tab, edit the API and click **Grant Access**
+   for user-delegated access. Without it Auth0 answers
+   `Client ... is not authorized to access resource server`.
+
+The team's dev tenant is `notify-team1-dev.ca.auth0.com` (Canada region).
+Ask Adam for access; on localhost Auth0 shows a one-time "Authorize App" consent screen.
+
+Then set in `.env` and rebuild (`docker compose up --build -d`):
+
+| Variable | Use |
+| --- | --- |
+| `AUTH0_DOMAIN` | Tenant host only, e.g. `notify-dev.ca.auth0.com` |
+| `AUTH0_CLIENT_ID` | SPA client ID (public value compiled into the frontend) |
+| `AUTH0_AUDIENCE` | API identifier |
+
+For the Vite dev server, put `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID` and
+`VITE_AUTH0_AUDIENCE` in `frontend/.env.local`. For an IntelliJ backend, set
+`AUTH0_ISSUER_URI=https://<AUTH0_DOMAIN>/` (trailing slash), `AUTH0_AUDIENCE`,
+`AUTH0_DOMAIN` and `AUTH0_CLIENT_ID` (used to create Auth0 logins).
+Until Auth0 is configured, requests carrying a token fail with HTTP 500 because
+the placeholder issuer cannot be reached; requests without a token get 401.
+
+## Staff sign-in and sign-out with Auth0 (NTF-21, NTF-16)
+
+**Sign in** (`/sign-in`, the Figma "Start / Sign in" frame, opened from **Staff sign in**):
+the person enters their email and presses **Sign in**, which opens Auth0 Universal Login
+with the email pre-filled (`login_hint`). The password is typed only on Auth0's page;
+Notify never sees or stores it. Auth0 returns to the app with an authorization code
+(PKCE), the Auth0 SDK exchanges it for tokens, and `GET /api/me` returns the name and
+role. Employees and managers land on their Home page, clients on the public obituaries.
+Refresh tokens kept in `localStorage` keep the session across reloads.
+
+If Auth0 does not sign the person in (cancelled, access denied, blocked user, expired
+sign-in), Auth0 returns an `error` to the app; no tokens are stored and the sign-in page
+shows a short message. Wrong passwords are handled on Auth0's own page.
+
+Staff roles come from Auth0 RBAC: create the roles `EMPLOYEE` and `MANAGER` (User
+Management > Roles), assign them to staff users, and deploy the post-login Action in
+`auth0/actions/add-notify-roles.js` (instructions in the file). Without it every Auth0
+user is a CLIENT.
+
+**Sign out** (the icon at the end of the staff sidebar's user panel; **Sign out** in the
+public header for clients) calls Auth0's logout: the SDK deletes the cached tokens and
+Auth0 ends its session, then returns staff to `/sign-in` and clients to `/`. Afterwards
+protected pages show the public site (no token, `/api/me` answers 401), the API rejects
+calls without a valid token (401/403), and pages restored by the Back button are
+reloaded so they check the session again.
+
+## Authentication cookies and HTTPS trust boundary
+
+NTF-4 uses the Auth0 React SDK, JWT bearer headers and a **stateless API**.
+There is currently **no application-managed authentication session cookie**.
+The existing SDK token-cache choice is unchanged. Auth0's own cookies are on the
+tenant domain and are controlled by Auth0, not by the servlet configuration.
+NTF-7 must not create a dummy login cookie to claim Scenario 2 passes.
+
+Servlet session defaults are `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, with
+no Domain attribute and the existing 30-minute timeout. Lax supports top-level
+OAuth GET callbacks; a future cross-site POST callback needs a separate review.
+A test-only endpoint verifies actual embedded Tomcat Set-Cookie serialization,
+without adding a production login or altering CSRF. Real signed-in cookie
+verification remains **BLOCKED** on agreement with NTF-21/NTF-4 about whether an
+application session is required. Existing API CSRF and role policies are preserved.
+
+After a cookie-based authenticated flow exists, sign in with an authorized
+synthetic account over HTTPS. In browser DevTools > Application/Storage > Cookies,
+inspect the application cookie name (normally `JSESSIONID`) and confirm Secure,
+HttpOnly and SameSite=Lax, then verify logout invalidates it. Do not copy cookie
+values into evidence. SDK JavaScript helper cookies are not authentication
+sessions and must not be made HttpOnly by this ticket.
+
+Caddy replaces `Host`, strips `Forwarded` and all client `X-Forwarded-*` headers,
+then supplies canonical HTTPS host/port/protocol and the connecting client IP.
+Spring's forwarded-header handling is enabled **only in Compose**. Its trust
+boundary relies on unpublished app ports and trusted Docker networks; do not
+publish app port 8080, attach untrusted containers or expose a second proxy path.
+There is no IP-based authentication between containers. Existing Spring Security
+headers remain, with Referrer-Policy added. HSTS is HTTPS-only, locally `max-age=0`,
+without includeSubDomains or preload.
