@@ -22,6 +22,7 @@ const pageTitles: Record<string, string> = {
   '/transfers': 'Transfers',
   '/transfers/destination': 'Transfers  /  Destination',
   '/support': 'Support',
+  '/search': 'Search notices',
   '/access-denied': 'Access denied',
 }
 
@@ -107,7 +108,7 @@ function Sidebar({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
 
 export default function AppShell({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
   const { pathname } = useLocation()
-  const title = pageTitles[pathname] ?? 'Page not found'
+  const title = pageTitles[pathname] ?? (pathname.startsWith('/notices/') ? 'Notice' : 'Page not found')
   return (
     <div className="app-shell">
       <Sidebar user={user} onSignOut={onSignOut} />
