@@ -73,7 +73,6 @@ describe('NTF-11 app shell', () => {
     ['/newspapers', 'Newspapers'],
     ['/how-it-works', 'How it works'],
     ['/help', 'Help'],
-    ['/notices/1', 'Notice details'],
   ])('opens the guest placeholder at %s', async (path, title) => {
     window.history.replaceState({}, '', path)
     mockGuestApi()
@@ -362,5 +361,24 @@ describe('NTF-16 sign-out', () => {
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'marie.dubois@sunlife.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(auth.signIn).toHaveBeenCalledWith('marie.dubois@sunlife.com')
+  })
+})
+
+describe('NTF-44 notice search routes', () => {
+  it.each(['guest', 'employee'] as const)('opens the notice search for a %s', async (visitor) => {
+    window.history.replaceState({}, '', '/search')
+    if (visitor === 'employee') mockApi('EMPLOYEE')
+    else mockGuestApi()
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Search public obituary notices' })).toBeInTheDocument()
+    expect(screen.getByRole('search')).toBeInTheDocument()
+    if (visitor === 'employee') expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
+  })
+
+  it('links the public header search icon to the notice search', async () => {
+    mockGuestApi()
+    render(<App />)
+    expect(await screen.findByRole('link', { name: 'Search notices' })).toHaveAttribute('href', '/search')
   })
 })

@@ -13,7 +13,7 @@ export default function PublicShell({ isClient, clientAuth }: { isClient: boolea
             <span>Notify</span>
           </NavLink>
           <div className="public-header-actions">
-            <NavLink to="/" className="public-search" aria-label="Search notices"><img src={searchIcon} alt="" /></NavLink>
+            <NavLink to="/search" className="public-search" aria-label="Search notices"><img src={searchIcon} alt="" /></NavLink>
             <span className="public-language" aria-label="Language: English"><strong>EN</strong><span> / </span>FR</span>
             {clientAuth && !isClient && (
               <>

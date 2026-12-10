@@ -443,6 +443,25 @@ destination** (`/transfers/destination`): a team, a delivery method and an addre
 To try it locally as a manager, run the backend with the `dev` profile and
 `NOTIFY_DEV_USER_ROLE=MANAGER` (see `application-dev.yaml`).
 
+## Search candidate records (NTF-44)
+
+Anyone can search collected obituary notices by a person's name on **Search public obituary
+notices** (`/search`, the header's search icon); signed-in staff can open the same page at
+`/search` in the staff app. The page follows the Figma "Client / Search results" frame and its
+No results, Search too short and Search unavailable states. Each result shows the name, years,
+city and newspaper, and **View notice** opens the full notice (`/notices/:id`, Figma
+"Client / Obituary notice").
+
+- `GET /api/public/notices?name=…` returns `{ name, total, notices[] }`, most recent deaths first
+  (at most 50 listed, `total` counts all). Every word must appear in the name, ignoring case,
+  accents, hyphens and apostrophes (`celine` finds Céline, `marc andre` finds Marc-André).
+  Fewer than 2 letters, or more than 100 characters, returns HTTP 400 with the reason in `detail`.
+- `GET /api/public/notices/{id}` returns the full notice, or 404.
+- Notices are stored in `obituary_notice`. Collecting them is NTF-48; until then, running the
+  backend with the `dev` profile loads ten fictional sample notices into an empty table
+  (try searching `Tremblay`, `Gagnon` or `Zzyx`). Sample data is never loaded without `dev`.
+- Not in the NTF-44 MVP: the Figma filter sidebar, sort menu and pagination.
+
 ## Stop, restart and preserve data
 
 ```sh

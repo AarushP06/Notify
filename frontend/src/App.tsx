@@ -1,5 +1,7 @@
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
 import AppShell from './AppShell'
+import NoticePage from './NoticePage'
+import NoticeSearchPage from './NoticeSearchPage'
 import PublicShell from './PublicShell'
 import SignInPage from './SignInPage'
 import TransferDestinationPage from './TransferDestinationPage'
@@ -68,7 +70,9 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
           <Route path="newspapers" element={<PlaceholderPage title="Newspapers" />} />
           <Route path="how-it-works" element={<PlaceholderPage title="How it works" />} />
           <Route path="help" element={<PlaceholderPage title="Help" />} />
-          <Route path="notices/:id" element={<PlaceholderPage title="Notice details" />} />
+          {/* NTF-44: search collected notices by name, and open the full notice. */}
+          <Route path="search" element={<NoticeSearchPage />} />
+          <Route path="notices/:id" element={<NoticePage />} />
           {['investigations', 'reports', 'statistics', 'support', 'accounts', 'transfers', 'transfers/destination'].map((path) =>
             <Route key={path} path={path} element={<Navigate to="/" replace />} />)}
           <Route path="*" element={<MessagePage title="Page not found" message="We couldn't find the page you're looking for." />} />
@@ -84,6 +88,9 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
       <Route element={<AppShell user={user} onSignOut={clientAuth ? () => clientAuth.signOut('/sign-in') : undefined} />}>
         <Route index element={<PlaceholderPage title="Home" />} />
         <Route path="investigations" element={<PlaceholderPage title="Investigations" />} />
+        {/* NTF-44: employees search the same collected notices to start an investigation. */}
+        <Route path="search" element={<NoticeSearchPage />} />
+        <Route path="notices/:id" element={<NoticePage />} />
         <Route path="reports" element={<PlaceholderPage title="Reports" />} />
         <Route path="statistics" element={<PlaceholderPage title="Statistics" />} />
         <Route path="support" element={<PlaceholderPage title="Support" />} />
