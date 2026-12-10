@@ -474,26 +474,37 @@ Run frontend checks from `frontend`: `npm ci`, `npm run lint`, `npm test`,
 `npm run test:coverage`, `npm run build`. Backend integration tests require Docker.
 
 The real HTTPS browser tests use a separate PostgreSQL database and the **existing dev
-authentication profile**. Never load this override in production. From the repository root:
+authentication profile**. Never load `compose.support-test.yaml` in production.
+With Docker running, Compose 2.24.4+ (for `!override`), and the trusted localhost
+certificates described above available:
 
 ```powershell
-$env:APP_PORT = '18080'
-$env:HTTPS_PORT = '18443'
-docker compose -p ntf42-e2e -f compose.yaml -f compose.support-test.yaml config --quiet
-docker compose -p ntf42-e2e -f compose.yaml -f compose.support-test.yaml up --build -d --wait --wait-timeout 180
 cd frontend
-# Trust your existing mkcert CA; use its actual rootCA.pem path on your machine.
-$env:NODE_EXTRA_CA_CERTS = Join-Path $env:LOCALAPPDATA 'mkcert\rootCA.pem'
-$env:PLAYWRIGHT_HTML_OUTPUT_DIR = 'playwright-report-support'
-npm run test:e2e -- support-ticket.spec.ts --output=test-results/support
+$env:NODE_EXTRA_CA_CERTS = Join-Path (mkcert -CAROOT) 'rootCA.pem'
+npm run test:e2e -- support-ticket.spec.ts
+# Optional individual device runs:
+npm run test:e2e -- support-ticket.spec.ts --project=desktop-chromium
+npm run test:e2e -- support-ticket.spec.ts --project=mobile-chromium
 ```
 
-Playwright seeds only a synthetic account in `ntf42_e2e`, checks the real API and
-PostgreSQL rows, and runs both scenarios on desktop Chromium and Pixel 7 emulation.
-The normal HTTPS regression suite uses `npm run test:e2e -- https.spec.ts` with the
-normal stack at 8443. Running unfiltered E2E requires both stacks. CI runs both suites.
-Remove the two port environment variables before starting the normal stack again.
-Stop the isolated project with the same Compose arguments plus `stop`; retain volumes.
+`npm run test:e2e` automatically builds and starts a unique support Compose project,
+waits for healthy PostgreSQL, app and proxy containers, and removes the project on
+success, failure or interruption. Its database uses tmpfs, so cleanup never deletes
+development/shared volumes. The runner ignores the local `.env`, generates synthetic
+database credentials, allocates free HTTP/HTTPS ports and seeds only a synthetic client.
+The tests check real API responses and PostgreSQL rows for successful submission and
+missing-subject rejection on desktop Chromium and Pixel 7 emulation.
+
+Optional runner settings are `E2E_SUPPORT_ORIGIN` (HTTPS localhost origin),
+`E2E_SUPPORT_HTTP_PORT`, `E2E_SUPPORT_HTTPS_PORT`, `E2E_SUPPORT_DB`,
+and `TLS_CERT_FILE` / `TLS_KEY_FILE` (existing trusted localhost PEM files).
+No generated Docker container name is required; SQL addresses the `db` Compose service.
+
+Unfiltered `npm run test:e2e` also runs the HTTPS and secret regression suites against
+the normal stack (`E2E_HTTP_ORIGIN` / `E2E_HTTPS_ORIGIN`, defaults 8080/8443).
+Those suites require that stack and `E2E_BACKEND_SECRET_MARKER`, matching its synthetic
+database password. CI provisions this stack in a unique project and uses the unfiltered
+command; the support stack is provisioned and cleaned up by the same runner as locally.
 
 ## Stop, restart and preserve data
 

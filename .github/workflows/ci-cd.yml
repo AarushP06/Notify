@@ -90,6 +90,7 @@ jobs:
     env:
       POSTGRES_DB: notify
       POSTGRES_USER: notify_ci
+      COMPOSE_PROJECT_NAME: notify-ci-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -125,30 +126,18 @@ jobs:
         run: |
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8080/api/status)" = 308
           curl --fail --silent --show-error --cacert "$(mkcert -CAROOT)/rootCA.pem" https://localhost:8443/api/status
-      - name: Desktop and mobile HTTPS and secret end-to-end tests
+      - name: Desktop and mobile HTTPS, secret and support ticket end-to-end tests
         working-directory: frontend
         run: |
           npm ci
           npx playwright install --with-deps chromium
-          npm run test:e2e -- https.spec.ts secrets.spec.ts
-      - name: Start isolated support ticket test stack
-        env:
-          APP_PORT: 18080
-          HTTPS_PORT: 18443
-        run: docker compose -p ntf42-e2e -f compose.yaml -f compose.support-test.yaml up --build -d --wait --wait-timeout 180
-      - name: Desktop and mobile support ticket end-to-end tests
-        working-directory: frontend
-        env:
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-support
-        run: npm run test:e2e -- support-ticket.spec.ts --output=test-results/support
+          npm run test:e2e
       - name: Upload browser test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: https-e2e-report
-          path: |
-            frontend/playwright-report/
-            frontend/playwright-report-support/
+          path: frontend/playwright-report/
           if-no-files-found: ignore
       - name: Show logs on failure
         if: failure()
@@ -156,12 +145,6 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down -v
-      - name: Stop isolated support ticket stack
-        if: always()
-        env:
-          APP_PORT: 18080
-          HTTPS_PORT: 18443
-        run: docker compose -p ntf42-e2e -f compose.yaml -f compose.support-test.yaml down
 
   deploy:
     name: Deploy - publish image

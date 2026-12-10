@@ -1,21 +1,30 @@
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 
-const origin = process.env.E2E_SUPPORT_ORIGIN ?? 'https://localhost:18443'
-const databaseContainer = process.env.E2E_SUPPORT_DB_CONTAINER ?? 'ntf42-e2e-db-1'
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const origin = process.env.E2E_SUPPORT_ORIGIN!
+const project = process.env.E2E_SUPPORT_PROJECT ?? ''
+const database = process.env.E2E_SUPPORT_DB!
+const envFile = process.env.E2E_SUPPORT_ENV_FILE!
+if (!/^ntf42-e2e-[0-9a-f-]{36}$/.test(project) || !origin || !database || !envFile) {
+  throw new Error('Run support tests with npm run test:e2e to provision an isolated stack')
+}
 
 function sql(query: string) {
-  // Fixed command; SQL is stdin. This helper is deliberately restricted to the isolated DB.
-  if (!databaseContainer.startsWith('ntf42-e2e-')) throw new Error('Use the isolated ntf42-e2e Compose project')
-  return execFileSync('docker', ['exec', '-i', databaseContainer, 'sh', '-c',
-    'exec psql -X -A -t -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d ntf42_e2e'],
+  // Address the Compose service, never a generated container name. SQL uses stdin.
+  return execFileSync('docker', ['compose', '--env-file', envFile, '-p', project,
+    '-f', resolve(root, 'compose.yaml'), '-f', resolve(root, 'compose.support-test.yaml'),
+    'exec', '-T', 'db', 'sh', '-c',
+    'exec psql -X -A -t -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'],
   { input: query, encoding: 'utf8' }).trim()
 }
 function quoted(value: string) { return `'${value.replaceAll("'", "''")}'` }
 
 test.beforeAll(() => {
-  expect(sql('SELECT current_database();')).toBe('ntf42_e2e')
+  expect(sql('SELECT current_database();')).toBe(database)
   sql(`INSERT INTO client_account(auth_subject,first_name,last_name,created_at)
     VALUES ('auth0|ntf42-e2e','Synthetic','E2E',now()) ON CONFLICT (auth_subject) DO NOTHING;`)
 })
