@@ -125,6 +125,35 @@ describe('NTF-11 app shell', () => {
     expect(screen.getByText('ADMIN')).toBeInTheDocument()
   })
 
+  it('passes the loaded staff role into the statistics dashboard', async () => {
+    window.history.replaceState({}, '', '/statistics')
+    const fetch = vi.fn((url: string) => {
+      if (url === '/api/me') return Promise.resolve(response(200, { name: 'Marie Dubois', role: 'EMPLOYEE' }))
+      if (url === '/api/status') return Promise.resolve(response(200, { application: 'UP', database: 'UP' }))
+      if (url === '/api/statistics/overview?period=30d') return Promise.resolve(response(200, {
+        collectedNotices: 5, candidateMatches: 2, openInvestigations: 1,
+        avgDaysToClose: 3.8, previousCollectedNotices: 3, previousCandidateMatches: 1,
+        previousOpenInvestigations: 2, previousAvgDaysToClose: 4.1,
+        casesAssigned: 2, casesClosed: 1, deathConfirmed: 1,
+        previousCasesAssigned: 1, previousCasesClosed: 0, previousDeathConfirmed: 0,
+        series: [{ startDate: '2026-12-05', date: '2026-12-05', notices: 5, matches: 2, assigned: 2, closed: 1, confirmed: 1 }],
+        matchBreakdown: { transferred: 1, deathConfirmed: 0, underReview: 0, falsePositive: 0, notReviewedYet: 1 },
+        funnel: { matchesAssigned: 2, reviewed: 1, deathConfirmed: 1, transferred: 1 },
+        previousFunnel: { matchesAssigned: 1, reviewed: 1, deathConfirmed: 0, transferred: 0 },
+        lastUpdated: '2026-12-05', hasData: true, sample: false, sourceIssue: null,
+      }))
+      return Promise.reject(new Error('Unexpected request'))
+    })
+    vi.stubGlobal('fetch', fetch)
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'My statistics' })).toBeInTheDocument()
+    expect(await screen.findByText('Employee view')).toBeInTheDocument()
+    expect(await within((await screen.findByRole('heading', { name: 'Cases assigned to me' })).closest('.statistics-card') as HTMLElement)
+      .findByText('2')).toBeInTheDocument()
+    expect(fetch.mock.calls.filter(([url]) => url === '/api/me')).toHaveLength(1)
+  })
+
   it('offers retry after /api/me fails and recovers', async () => {
     const fetch = vi.fn()
       .mockRejectedValueOnce(new TypeError('Network error'))
