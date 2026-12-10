@@ -1,0 +1,112 @@
+package com.notify.notice;
+
+import java.time.Instant;
+import java.time.LocalDate;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+/** NTF-44: one collected public obituary notice. Notices are collected, never edited here. */
+@Entity
+@Table(name = "obituary_notice")
+public class ObituaryNotice {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "full_name", nullable = false, length = 200, updatable = false)
+    private String fullName;
+
+    /** Filled by the database from full_name (see the NTF-44 migration). */
+    @Column(name = "search_name", length = 200, insertable = false, updatable = false)
+    private String searchName;
+
+    @Column(name = "birth_year", updatable = false)
+    private Integer birthYear;
+
+    @Column(name = "death_date", nullable = false, updatable = false)
+    private LocalDate deathDate;
+
+    @Column(length = 120, updatable = false)
+    private String city;
+
+    @Column(nullable = false, length = 120, updatable = false)
+    private String newspaper;
+
+    @Column(name = "published_on", nullable = false, updatable = false)
+    private LocalDate publishedOn;
+
+    @Column(name = "notice_text", nullable = false, length = 20000, updatable = false)
+    private String noticeText;
+
+    @Column(name = "source_url", length = 500, updatable = false)
+    private String sourceUrl;
+
+    @Column(name = "collected_at", nullable = false, updatable = false)
+    private Instant collectedAt;
+
+    protected ObituaryNotice() {
+    }
+
+    public ObituaryNotice(String fullName, Integer birthYear, LocalDate deathDate, String city, String newspaper,
+                          LocalDate publishedOn, String noticeText, String sourceUrl, Instant collectedAt) {
+        this.fullName = fullName;
+        this.birthYear = birthYear;
+        this.deathDate = deathDate;
+        this.city = city;
+        this.newspaper = newspaper;
+        this.publishedOn = publishedOn;
+        this.noticeText = noticeText;
+        this.sourceUrl = sourceUrl;
+        this.collectedAt = collectedAt;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public String getSearchName() {
+        return searchName;
+    }
+
+    public Integer getBirthYear() {
+        return birthYear;
+    }
+
+    public LocalDate getDeathDate() {
+        return deathDate;
+    }
+
+    public String getCity() {
+        return city;
+    }
+
+    public String getNewspaper() {
+        return newspaper;
+    }
+
+    public LocalDate getPublishedOn() {
+        return publishedOn;
+    }
+
+    public String getNoticeText() {
+        return noticeText;
+    }
+
+    public String getSourceUrl() {
+        return sourceUrl;
+    }
+
+    public Instant getCollectedAt() {
+        return collectedAt;
+    }
+}
