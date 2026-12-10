@@ -6,6 +6,7 @@ import PublicShell from './PublicShell'
 import SignInPage from './SignInPage'
 import StatisticsPage from './StatisticsPage'
 import TransferDestinationPage from './TransferDestinationPage'
+import SupportTicketPage from './SupportTicketPage'
 import { useCurrentUser } from './auth'
 import type { GetAccessToken, User } from './auth'
 
@@ -71,6 +72,10 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
           <Route path="newspapers" element={<PlaceholderPage title="Newspapers" />} />
           <Route path="how-it-works" element={<PlaceholderPage title="How it works" />} />
           <Route path="help" element={<PlaceholderPage title="Help" />} />
+          <Route path="support/new" element={user?.role === 'CLIENT'
+            ? <SupportTicketPage getAccessToken={clientAuth?.getAccessToken} />
+            : <MessagePage title="Client sign in required" message="Sign in as a client to submit a support ticket." />} />
+          <Route path="notices/:id" element={<PlaceholderPage title="Notice details" />} />
           {/* NTF-44: search collected notices by name, and open the full notice. */}
           <Route path="search" element={<NoticeSearchPage />} />
           <Route path="notices/:id" element={<NoticePage />} />
@@ -95,6 +100,7 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         <Route path="reports" element={<PlaceholderPage title="Reports" />} />
         <Route path="statistics" element={<StatisticsPage user={user} getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="support" element={<PlaceholderPage title="Support" />} />
+        <Route path="support/new" element={<Navigate to="/access-denied" replace />} />
         <Route element={<ManagerOnly user={user} />}>
           <Route path="accounts" element={<PlaceholderPage title="Accounts" />} />
           <Route path="transfers" element={<TransfersPage />} />

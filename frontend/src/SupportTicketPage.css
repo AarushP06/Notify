@@ -1,0 +1,17 @@
+.support-page { max-width: 680px; }
+.support-page > p { margin: 0; color: var(--muted); }
+.support-form { display: flex; flex-direction: column; gap: 20px; }
+.support-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.support-field label { font-weight: 600; font-size: 14px; }
+.support-field input, .support-field textarea { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font: inherit; color: var(--text); background: var(--card); }
+.support-field textarea { resize: vertical; }
+.support-field input:focus-visible, .support-field textarea:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.support-field [aria-invalid="true"] { border-color: var(--error); }
+.support-form p { font-size: 13px; }
+.support-form .support-error { color: var(--error); }
+.support-form .primary-button { align-self: flex-start; }
+.support-form button:disabled { opacity: .65; cursor: wait; }
+.support-confirmation { padding: 20px; border: 1px solid #1e7d4f; background: var(--card); border-radius: 6px; overflow-wrap: anywhere; }
+.support-confirmation h2 { margin: 0; font-size: 18px; }
+.support-confirmation p { margin-bottom: 0; }
+@media (max-width: 680px) { .support-form { padding: 18px; } }
