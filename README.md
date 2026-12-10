@@ -346,8 +346,9 @@ If Auth0 does not sign the person in (cancelled, access denied, blocked user, ex
 sign-in), Auth0 returns an `error` to the app; no tokens are stored and the sign-in page
 shows a short message. Wrong passwords are handled on Auth0's own page.
 
-Staff roles come from Auth0 RBAC: create the roles `EMPLOYEE` and `MANAGER` (User
-Management > Roles), assign them to staff users, and deploy the post-login Action in
+Staff roles come from the Auth0 user's `app_metadata.roles`, which Manage User Accounts
+(NTF-3) sets, with Auth0 RBAC as a fallback (roles `EMPLOYEE` and `MANAGER` under User
+Management > Roles, assigned to staff users). Deploy the post-login Action in
 `auth0/actions/add-notify-roles.js` (instructions in the file). Without it every Auth0
 user is a CLIENT.
 
@@ -374,17 +375,8 @@ API: `GET/POST /api/accounts`, `GET/PUT /api/accounts/{id}` and
   the API returns 503 and nothing is saved.
 
 A changed role applies at the user's **next sign-in**, when Auth0 issues a new token.
-That needs a post-login Action (Actions > Library > Build Custom, trigger Login / Post
-Login, then add it to the Login flow):
-
-```js
-exports.onExecutePostLogin = async (event, api) => {
-  const roles = event.user.app_metadata?.roles;
-  if (Array.isArray(roles) && roles.length > 0) {
-    api.accessToken.setCustomClaim('https://notify.local/roles', roles);
-  }
-};
-```
+Deploy `auth0/actions/add-notify-roles.js` (instructions in the file): it copies
+`app_metadata.roles` into the roles claim.
 
 Auth0 setup: create a **Machine to Machine** application authorized for the
 **Auth0 Management API** with the scopes `create:users` and `update:users`, then set

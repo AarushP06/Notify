@@ -161,6 +161,25 @@ class AccountManagementTests {
                 .andExpect(jsonPath("$.role").value("MANAGER"));
     }
 
+    @Test
+    void emailIsStoredInLowercaseLikeAuth0() throws Exception {
+        when(identityProvider.createUser("marie.dubois@sunlife.test", "Marie Dubois", Role.EMPLOYEE))
+                .thenReturn("auth0|marie");
+
+        UUID id = createdId(create(details("Marie Dubois", " Marie.Dubois@SunLife.TEST ", "EMPLOYEE"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value("marie.dubois@sunlife.test")));
+        assertThat(accounts.findById(id).orElseThrow().getEmail()).isEqualTo("marie.dubois@sunlife.test");
+
+        // Editing does the same, so Notify and Auth0 keep the same address.
+        mockMvc.perform(put("/api/accounts/{id}", id).with(manager())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(details("Marie Dubois", "MARIE.DUBOIS@sunlife.test", "EMPLOYEE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("marie.dubois@sunlife.test"));
+        verify(identityProvider).updateUser("auth0|marie", "marie.dubois@sunlife.test", "Marie Dubois", Role.EMPLOYEE);
+    }
+
     // Scenario 2: Change a role
 
     @Test

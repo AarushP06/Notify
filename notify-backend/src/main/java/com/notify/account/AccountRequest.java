@@ -1,5 +1,6 @@
 package com.notify.account;
 
+import java.util.Locale;
 import java.util.Set;
 
 import com.notify.account.UserAccount.Language;
@@ -46,8 +47,9 @@ public record AccountRequest(
         return fullName.strip().replaceAll("\\s+", " ");
     }
 
+    /** Lowercase, the way Auth0 stores emails, so Notify and Auth0 always hold the same address. */
     String normalizedEmail() {
-        return email.strip();
+        return email.strip().toLowerCase(Locale.ROOT);
     }
 
     Set<Permission> permissionsOrEmpty() {
