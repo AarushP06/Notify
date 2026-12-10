@@ -90,6 +90,7 @@ jobs:
     env:
       POSTGRES_DB: notify
       POSTGRES_USER: notify_ci
+      COMPOSE_PROJECT_NAME: notify-ci-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -125,7 +126,7 @@ jobs:
         run: |
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8080/api/status)" = 308
           curl --fail --silent --show-error --cacert "$(mkcert -CAROOT)/rootCA.pem" https://localhost:8443/api/status
-      - name: Desktop and mobile HTTPS end-to-end tests
+      - name: Desktop and mobile HTTPS, secret and support ticket end-to-end tests
         working-directory: frontend
         run: |
           npm ci

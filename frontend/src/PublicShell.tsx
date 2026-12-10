@@ -35,6 +35,7 @@ export default function PublicShell({ isClient, clientAuth }: { isClient: boolea
             <NavLink to="/newspapers">Newspapers</NavLink>
             <NavLink to="/how-it-works">How it works</NavLink>
             <NavLink to="/help">Help</NavLink>
+            {isClient && <NavLink to="/support/new">Submit a support ticket</NavLink>}
           </div>
         </nav>
       </header>

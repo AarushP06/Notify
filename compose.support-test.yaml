@@ -1,0 +1,59 @@
+# Test runner only: a unique Compose project, synthetic auth and ephemeral data.
+# Never load this override in production or against a development/shared project.
+services:
+  app:
+    build:
+      args:
+        VITE_AUTH0_DOMAIN: ""
+        VITE_AUTH0_CLIENT_ID: ""
+        VITE_AUTH0_AUDIENCE: ""
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      NOTIFY_DEV_USER_NAME: auth0|ntf42-e2e
+      NOTIFY_DEV_USER_ROLE: CLIENT
+      # NTF-4: registrations get a fake Auth0 user ID instead of reaching Auth0.
+      NOTIFY_DEV_IDENTITY_PROVIDER_ENABLED: "true"
+      POSTGRES_DB: ${E2E_SUPPORT_DB:-ntf42_e2e}
+
+  # NTF-24: the same image and database, signed in as a manager, on a loopback port.
+  app-manager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_AUTH0_DOMAIN: ""
+        VITE_AUTH0_CLIENT_ID: ""
+        VITE_AUTH0_AUDIENCE: ""
+    ports:
+      - "127.0.0.1:${E2E_MANAGER_PORT:-8081}:8080"
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_PROFILES_ACTIVE: dev
+      NOTIFY_DEV_USER_NAME: E2E Manager
+      NOTIFY_DEV_USER_ROLE: MANAGER
+      DB_HOST: db
+      DB_PORT: 5432
+      POSTGRES_DB: ${E2E_SUPPORT_DB:-ntf42_e2e}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      AUTH0_ISSUER_URI: https://auth0-not-configured.invalid/
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "10", "http://localhost:8080/api/status"]
+      interval: 10s
+      timeout: 12s
+      start_period: 60s
+      retries: 5
+    networks:
+      - edge
+      - notify
+
+  db:
+    environment:
+      POSTGRES_DB: ${E2E_SUPPORT_DB:-ntf42_e2e}
+    # Replace, rather than merge with, the base development data-volume mount.
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/postgresql/data

@@ -76,3 +76,10 @@ notify:
     # Custom claim with the user's Notify roles (e.g. ["MANAGER"]), added by an Auth0 Action (NTF-21).
     # Tokens without it are clients (NTF-4).
     roles-claim: ${AUTH0_ROLES_CLAIM:https://notify.local/roles}
+    # NTF-3: Manage User Accounts creates and updates staff logins through the Auth0 Management API
+    # with a machine-to-machine application. The secret comes from the environment only.
+    management:
+      client-id: ${AUTH0_MGMT_CLIENT_ID:}
+      client-secret: ${AUTH0_MGMT_CLIENT_SECRET:}
+      # true only for local development: without credentials, staff logins are simulated.
+      offline: ${AUTH0_MGMT_OFFLINE:false}

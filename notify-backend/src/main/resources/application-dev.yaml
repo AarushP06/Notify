@@ -2,3 +2,10 @@ notify:
   dev-user:
     name: ${NOTIFY_DEV_USER_NAME:Development User}
     role: ${NOTIFY_DEV_USER_ROLE:EMPLOYEE}
+  # NTF-4 E2E only: fake Auth0 sign-up (see DevIdentityProvider). Off unless the test stack sets it.
+  dev-identity-provider:
+    enabled: ${NOTIFY_DEV_IDENTITY_PROVIDER_ENABLED:false}
+  auth0:
+    management:
+      # NTF-3: lets a local manager create accounts without Auth0 credentials (logins are only simulated).
+      offline: ${AUTH0_MGMT_OFFLINE:true}
