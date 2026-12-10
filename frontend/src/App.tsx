@@ -4,6 +4,7 @@ import NoticePage from './NoticePage'
 import NoticeSearchPage from './NoticeSearchPage'
 import PublicShell from './PublicShell'
 import SignInPage from './SignInPage'
+import StatisticsPage from './StatisticsPage'
 import TransferDestinationPage from './TransferDestinationPage'
 import { useCurrentUser } from './auth'
 import type { GetAccessToken, User } from './auth'
@@ -92,7 +93,7 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         <Route path="search" element={<NoticeSearchPage />} />
         <Route path="notices/:id" element={<NoticePage />} />
         <Route path="reports" element={<PlaceholderPage title="Reports" />} />
-        <Route path="statistics" element={<PlaceholderPage title="Statistics" />} />
+        <Route path="statistics" element={<StatisticsPage user={user} getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="support" element={<PlaceholderPage title="Support" />} />
         <Route element={<ManagerOnly user={user} />}>
           <Route path="accounts" element={<PlaceholderPage title="Accounts" />} />
