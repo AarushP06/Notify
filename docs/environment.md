@@ -1,6 +1,6 @@
 [← Back to README](../README.md)
 
-# Configuration
+# Environment Setup
 
 ## Secrets and environment configuration (NTF-5)
 

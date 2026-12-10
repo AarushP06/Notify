@@ -32,6 +32,31 @@ Set the variable in the root `.env` when using Compose, or in the IntelliJ
 backend Run Configuration's environment variables. Restart the backend after
 changing it. Only `mock` and `empty` are supported.
 
+## Manage user accounts (NTF-3)
+
+Managers open **Accounts** to create staff accounts (full name, work email, role
+`EMPLOYEE` or `MANAGER`, language, permissions) and to edit them, including the role.
+API: `GET/POST /api/accounts`, `GET/PUT /api/accounts/{id}` and
+`GET /api/accounts/{id}/activity`, all MANAGER only.
+
+- An invalid email, or one already used by another account (case ignored), is
+  refused with a message under the Work email field (400 or 409); nothing is saved.
+- Every create and change is written to the `activity_log` table (who, what, when).
+- The account is created in Auth0 with a random password, and Auth0 emails the user a
+  link to choose their own. The role is stored on the Auth0 user as
+  `app_metadata.roles`. Auth0 changes happen in the same transaction: if Auth0 fails,
+  the API returns 503 and nothing is saved.
+
+A changed role applies at the user's **next sign-in**, when Auth0 issues a new token.
+Deploy `auth0/actions/add-notify-roles.js` (instructions in the file): it copies
+`app_metadata.roles` into the roles claim.
+
+Auth0 setup: create a **Machine to Machine** application authorized for the
+**Auth0 Management API** with the scopes `create:users` and `update:users`, then set
+`AUTH0_MGMT_CLIENT_ID` and `AUTH0_MGMT_CLIENT_SECRET` in `.env`. Without them the API
+answers 503, except in the `dev` profile, where logins are only simulated
+(`AUTH0_MGMT_OFFLINE=true` by default) so accounts can be managed locally.
+
 ## Transfer destination (NTF-24)
 
 A manager sets where confirmed-death transfers are sent on **Transfers > Set the transfer
@@ -48,6 +73,88 @@ destination** (`/transfers/destination`): a team, a delivery method and an addre
 
 To try it locally as a manager, run the backend with the `dev` profile and
 `NOTIFY_DEV_USER_ROLE=MANAGER` (see `application-dev.yaml`).
+
+### Browser (E2E) tests for NTF-4 and NTF-24
+
+`client-registration.spec.ts` and `transfer-destination.spec.ts` run in the same isolated
+stack as the support-ticket tests (see below), on desktop Chromium and Pixel 7:
+
+```powershell
+cd frontend
+npm run test:e2e -- client-registration.spec.ts transfer-destination.spec.ts
+```
+
+- NTF-4: a valid registration shows "Your account is ready" and saves the client row; missing or
+  invalid details return 400, mark the fields and save nothing. In this stack only, Auth0 sign-up
+  is replaced by `DevIdentityProvider` (needs the `dev` profile **and**
+  `NOTIFY_DEV_IDENTITY_PROVIDER_ENABLED=true`), so no real Auth0 user is created.
+- NTF-24: the runner also starts `app-manager` (same image and database, dev user
+  `E2E Manager`, role MANAGER) on a free loopback port. The tests save a destination and check
+  the PostgreSQL row, reject an incomplete email in the page and the API, and check that a client
+  gets 403 and never sees the form.
+
+## Submit a support ticket (NTF-42 / US-06.6)
+
+Registered, signed-in clients open **Submit a support ticket** in the client navigation
+at `/support/new`. Subject and description are required (including whitespace-only
+validation), with limits of 200 and 5,000 characters. Errors identify the field and
+retain entered data. Successful submission displays the actual persisted ticket number.
+
+`POST /api/support-tickets` requires the existing Auth0 CLIENT authority and a local
+`client_account` matching the authenticated subject. Staff receive 403; anonymous
+requests receive 401. The JSON request contains only `subject` and `description`.
+HTTP 201 returns `{"ticketNumber":"SUP-000001"}`; HTTP 400 uses the existing
+ProblemDetail `fieldErrors` convention. A missing local client account returns 403.
+The existing stateless bearer-token security/CSRF policy is unchanged.
+
+Flyway `V20261208120000__ntf_42_create_support_ticket.sql` adds `support_ticket`
+with a client foreign key, required fields, UTC timestamp and unique database-generated
+number. PostgreSQL derives `SUP-` plus the identity padded to at least six digits;
+identity allocation supports concurrency and can leave gaps after failed transactions.
+
+Milestone 2/support Figma/schema details are not present in this checkout. The endpoint
+reuses the existing role matrix; the page reuses PublicShell and existing design tokens.
+The field limits, generated number and minimal schema are documented MVP decisions.
+No ticket lifecycle/status is added without an agreed model. Localization is not yet
+implemented in the application (the EN/FR display is static), so this page follows the
+existing English form convention; French remains a dependency on the team's localization work.
+
+Run backend verification with `cd notify-backend` then `.\mvnw.cmd -B -ntp verify`.
+Run frontend checks from `frontend`: `npm ci`, `npm run lint`, `npm test`,
+`npm run test:coverage`, `npm run build`. Backend integration tests require Docker.
+
+The real HTTPS browser tests use a separate PostgreSQL database and the **existing dev
+authentication profile**. Never load `compose.support-test.yaml` in production.
+With Docker running, Compose 2.24.4+ (for `!override`), and the trusted localhost
+certificates described above available:
+
+```powershell
+cd frontend
+$env:NODE_EXTRA_CA_CERTS = Join-Path (mkcert -CAROOT) 'rootCA.pem'
+npm run test:e2e -- support-ticket.spec.ts
+# Optional individual device runs:
+npm run test:e2e -- support-ticket.spec.ts --project=desktop-chromium
+npm run test:e2e -- support-ticket.spec.ts --project=mobile-chromium
+```
+
+`npm run test:e2e` automatically builds and starts a unique support Compose project,
+waits for healthy PostgreSQL, app and proxy containers, and removes the project on
+success, failure or interruption. Its database uses tmpfs, so cleanup never deletes
+development/shared volumes. The runner ignores the local `.env`, generates synthetic
+database credentials, allocates free HTTP/HTTPS ports and seeds only a synthetic client.
+The tests check real API responses and PostgreSQL rows for successful submission and
+missing-subject rejection on desktop Chromium and Pixel 7 emulation.
+
+Optional runner settings are `E2E_SUPPORT_ORIGIN` (HTTPS localhost origin),
+`E2E_SUPPORT_HTTP_PORT`, `E2E_SUPPORT_HTTPS_PORT`, `E2E_SUPPORT_DB`,
+and `TLS_CERT_FILE` / `TLS_KEY_FILE` (existing trusted localhost PEM files).
+No generated Docker container name is required; SQL addresses the `db` Compose service.
+
+Unfiltered `npm run test:e2e` also runs the HTTPS and secret regression suites against
+the normal stack (`E2E_HTTP_ORIGIN` / `E2E_HTTPS_ORIGIN`, defaults 8080/8443).
+Those suites require that stack and `E2E_BACKEND_SECRET_MARKER`, matching its synthetic
+database password. CI provisions this stack in a unique project and uses the unfiltered
+command; the support stack is provisioned and cleaned up by the same runner as locally.
 
 ## Search candidate records (NTF-44)
 

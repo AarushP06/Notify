@@ -83,8 +83,9 @@ If Auth0 does not sign the person in (cancelled, access denied, blocked user, ex
 sign-in), Auth0 returns an `error` to the app; no tokens are stored and the sign-in page
 shows a short message. Wrong passwords are handled on Auth0's own page.
 
-Staff roles come from Auth0 RBAC: create the roles `EMPLOYEE` and `MANAGER` (User
-Management > Roles), assign them to staff users, and deploy the post-login Action in
+Staff roles come from the Auth0 user's `app_metadata.roles`, which Manage User Accounts
+(NTF-3) sets, with Auth0 RBAC as a fallback (roles `EMPLOYEE` and `MANAGER` under User
+Management > Roles, assigned to staff users). Deploy the post-login Action in
 `auth0/actions/add-notify-roles.js` (instructions in the file). Without it every Auth0
 user is a CLIENT.
 
