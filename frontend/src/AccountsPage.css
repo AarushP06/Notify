@@ -1,0 +1,229 @@
+/* NTF-3 Manage User Accounts. Reuses the app tokens from index.css. */
+.accounts-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.accounts-header h1 {
+  margin: 0;
+}
+
+.accounts-subtitle {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.accounts-notice {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid #B7E0C2;
+  border-radius: 8px;
+  background: #EAF7EE;
+  color: #1E6B35;
+}
+
+.accounts-banner {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #F2C4BE;
+  border-radius: 8px;
+  background: #FDECEA;
+  color: var(--error);
+}
+
+.accounts-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.accounts-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+}
+
+.accounts-card {
+  overflow-x: auto;
+}
+
+.accounts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.accounts-table th {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.accounts-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.accounts-table tr.selected td {
+  background: #F7F8FB;
+}
+
+.role-badge, .status-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.role-manager { background: #E8ECF7; color: var(--navy); }
+.role-employee { background: #F1F2F4; color: var(--text); }
+.status-active { background: #EAF7EE; color: #1E6B35; }
+.status-suspended { background: #FDECEA; color: var(--error); }
+
+.secondary-button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.secondary-button:hover {
+  border-color: var(--muted);
+}
+
+.account-panel {
+  width: 340px;
+}
+
+.account-panel h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.account-panel-note {
+  margin: 4px 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.account-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.account-field label, .account-permissions legend {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.account-field input, .account-field select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+}
+
+.account-field [aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.account-field-error {
+  margin: 0;
+  color: var(--error);
+  font-size: 13px;
+}
+
+.account-permissions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.account-permissions legend {
+  margin-bottom: 6px;
+}
+
+.account-permissions label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.account-panel-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.account-history {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.account-history h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.account-history ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-history li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+
+.account-history small, .account-history p {
+  color: var(--muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .accounts-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .account-panel {
+    width: auto;
+  }
+}

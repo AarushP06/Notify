@@ -346,8 +346,9 @@ If Auth0 does not sign the person in (cancelled, access denied, blocked user, ex
 sign-in), Auth0 returns an `error` to the app; no tokens are stored and the sign-in page
 shows a short message. Wrong passwords are handled on Auth0's own page.
 
-Staff roles come from Auth0 RBAC: create the roles `EMPLOYEE` and `MANAGER` (User
-Management > Roles), assign them to staff users, and deploy the post-login Action in
+Staff roles come from the Auth0 user's `app_metadata.roles`, which Manage User Accounts
+(NTF-3) sets, with Auth0 RBAC as a fallback (roles `EMPLOYEE` and `MANAGER` under User
+Management > Roles, assigned to staff users). Deploy the post-login Action in
 `auth0/actions/add-notify-roles.js` (instructions in the file). Without it every Auth0
 user is a CLIENT.
 
@@ -357,6 +358,31 @@ Auth0 ends its session, then returns staff to `/sign-in` and clients to `/`. Aft
 protected pages show the public site (no token, `/api/me` answers 401), the API rejects
 calls without a valid token (401/403), and pages restored by the Back button are
 reloaded so they check the session again.
+
+## Manage user accounts (NTF-3)
+
+Managers open **Accounts** to create staff accounts (full name, work email, role
+`EMPLOYEE` or `MANAGER`, language, permissions) and to edit them, including the role.
+API: `GET/POST /api/accounts`, `GET/PUT /api/accounts/{id}` and
+`GET /api/accounts/{id}/activity`, all MANAGER only.
+
+- An invalid email, or one already used by another account (case ignored), is
+  refused with a message under the Work email field (400 or 409); nothing is saved.
+- Every create and change is written to the `activity_log` table (who, what, when).
+- The account is created in Auth0 with a random password, and Auth0 emails the user a
+  link to choose their own. The role is stored on the Auth0 user as
+  `app_metadata.roles`. Auth0 changes happen in the same transaction: if Auth0 fails,
+  the API returns 503 and nothing is saved.
+
+A changed role applies at the user's **next sign-in**, when Auth0 issues a new token.
+Deploy `auth0/actions/add-notify-roles.js` (instructions in the file): it copies
+`app_metadata.roles` into the roles claim.
+
+Auth0 setup: create a **Machine to Machine** application authorized for the
+**Auth0 Management API** with the scopes `create:users` and `update:users`, then set
+`AUTH0_MGMT_CLIENT_ID` and `AUTH0_MGMT_CLIENT_SECRET` in `.env`. Without them the API
+answers 503, except in the `dev` profile, where logins are only simulated
+(`AUTH0_MGMT_OFFLINE=true` by default) so accounts can be managed locally.
 
 ## Secrets and environment configuration (NTF-5)
 
