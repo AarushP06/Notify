@@ -1,0 +1,173 @@
+/*
+ * NTF-21 "Sign in" page.
+ * Built from the Figma "Start / Sign in" frame (Prototype page, node 321:3218) and its error state
+ * (node 401:14126). Values and token names match the Figma file.
+ */
+.sign-in-page {
+  --brand-navy: #0f1a33;
+  --brand-yellow: #ffc20e;
+  --brand-yellow-hover: #f2b600;
+  --brand-on-yellow: #1a1400;
+  --surface-page: #f4f5f7;
+  --surface-card: #ffffff;
+  --text-on-dark: #ffffff;
+  --text-primary: #14213d;
+  --text-secondary: #475467;
+  --text-muted: #667085;
+  --border-subtle: #e1e4ea;
+  --border-strong: #d0d5dd;
+  --status-info: #2456b8;
+  --status-bad: #c0392b;
+
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  font-family: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  color: var(--text-primary);
+  background: var(--surface-page);
+}
+
+.sign-in-page *,
+.sign-in-page *::before,
+.sign-in-page *::after { box-sizing: border-box; }
+
+/* Header: 56px navy bar */
+.sign-in-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  flex-shrink: 0;
+  padding: 0 32px;
+  background: var(--brand-navy);
+}
+.sign-in-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-on-dark);
+  text-decoration: none;
+}
+.sign-in-brand-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--brand-yellow);
+}
+
+/* Body: 88px top padding, content centred */
+.sign-in-body {
+  display: flex;
+  flex: 1 0 auto;
+  justify-content: center;
+  padding: 88px 40px 40px;
+}
+.sign-in-content { display: flex; align-items: flex-start; gap: 80px; }
+
+/* Welcome column: 380px wide, vertically centred on the card */
+.sign-in-welcome {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 28px;
+  width: 380px;
+  min-height: 366px;
+}
+.sign-in-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: var(--brand-yellow);
+}
+.sign-in-welcome-text { display: flex; flex-direction: column; gap: 12px; }
+.sign-in-welcome h1 { margin: 0; font-size: 36px; font-weight: 600; line-height: normal; color: var(--text-primary); }
+.sign-in-welcome p { margin: 0; font-size: 16px; line-height: normal; color: var(--text-secondary); }
+.sign-in-public-link {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.sign-in-public-link span:first-child { text-decoration: underline; }
+.sign-in-public-link { text-decoration: none; }
+.sign-in-public-link:hover { color: var(--text-primary); }
+
+/* Card: 420px, 32px padding, 20px gap, 12px radius, 1px border */
+.sign-in-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 420px;
+  padding: 32px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+.sign-in-card h2 { margin: 0; font-size: 22px; font-weight: 600; line-height: normal; letter-spacing: 0; color: var(--text-primary); }
+
+.sign-in-field { display: flex; flex-direction: column; gap: 6px; }
+.sign-in-field label { font-size: 14px; font-weight: 500; color: var(--text-primary); }
+.sign-in-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-card);
+  font: inherit;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+.sign-in-input::placeholder { color: var(--text-muted); }
+.sign-in-input:focus { outline: none; border-color: var(--brand-navy); box-shadow: 0 0 0 3px rgb(15 26 51 / 12%); }
+.sign-in-input.has-error { border-color: var(--status-bad); }
+.sign-in-input.has-error:focus { box-shadow: 0 0 0 3px rgb(192 57 43 / 15%); }
+.sign-in-hint { margin: 0; font-size: 13px; color: var(--text-muted); }
+
+.sign-in-error { margin: 0; font-size: 13px; font-weight: 500; color: var(--status-bad); }
+
+.sign-in-submit {
+  width: 100%;
+  height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand-yellow);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--brand-on-yellow);
+  cursor: pointer;
+}
+.sign-in-submit:hover:not(:disabled) { background: var(--brand-yellow-hover); }
+.sign-in-submit:disabled { opacity: .7; cursor: not-allowed; }
+.sign-in-submit[aria-busy="true"] { cursor: progress; }
+
+.sign-in-page a:focus-visible,
+.sign-in-page button:focus-visible { outline: 2px solid var(--status-info); outline-offset: 2px; }
+
+/* Narrower screens: stack the welcome text above the card */
+@media (max-width: 960px) {
+  .sign-in-body { padding: 48px 24px 32px; }
+  .sign-in-content { flex-direction: column; align-items: stretch; gap: 32px; width: 420px; max-width: 100%; }
+  .sign-in-welcome { width: auto; min-height: 0; gap: 20px; }
+  .sign-in-mark { width: 44px; height: 44px; border-radius: 10px; }
+  .sign-in-mark img { width: 24px; height: 24px; }
+  .sign-in-welcome h1 { font-size: 28px; }
+  .sign-in-card { width: auto; }
+}
+@media (max-width: 480px) {
+  .sign-in-header { padding: 0 16px; }
+  .sign-in-body { padding: 32px 16px 24px; }
+  .sign-in-card { padding: 24px; }
+}
