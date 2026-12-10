@@ -74,7 +74,6 @@ describe('NTF-11 app shell', () => {
     ['/how-it-works', 'How it works'],
     ['/help', 'Help'],
     ['/notices/1', 'Notice details'],
-    ['/sign-in', 'Sign in'],
   ])('opens the guest placeholder at %s', async (path, title) => {
     window.history.replaceState({}, '', path)
     mockGuestApi()
@@ -196,13 +195,13 @@ describe('NTF-11 app shell', () => {
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
 
-  it('keeps the status check and disabled sign-out control', async () => {
+  it('keeps the status check, and sign-out stays disabled without Auth0', async () => {
     const fetch = mockApi('EMPLOYEE')
     render(<App />)
     expect(await screen.findByText('System connected')).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith('/api/status', expect.objectContaining({ cache: 'no-store' }))
     expect(screen.getByRole('button', { name: /sign out/i })).toBeDisabled()
-    expect(screen.getByTitle('Sign-out comes with sign-in (NTF-21)')).toBeInTheDocument()
+    expect(screen.getByTitle('Sign-out needs Auth0 (not configured)')).toBeInTheDocument()
   })
 })
 
@@ -255,5 +254,142 @@ describe('NTF-4 client sign-in with Auth0', () => {
     render(<App />)
     expect(await screen.findByRole('link', { name: 'Staff sign in' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument()
+  })
+})
+
+function staffAuth(token?: string, signInError: string | null = null) {
+  return {
+    getAccessToken: token ? vi.fn().mockResolvedValue(token) : undefined,
+    signIn: vi.fn(),
+    signOut: vi.fn(),
+    signInError,
+  }
+}
+
+describe('NTF-21 staff sign-in', () => {
+  it('opens the sign-in page from Staff sign in', async () => {
+    mockGuestApi()
+    render(<App clientAuth={staffAuth()} />)
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Staff sign in' }))
+    expect(await screen.findByRole('heading', { name: 'Welcome to Notify', level: 1 })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/sign-in')
+    expect(screen.getByRole('heading', { name: 'Sign in', level: 2 })).toBeInTheDocument()
+    // The Figma sign-in page has its own header, not the public site's navigation.
+    expect(screen.queryByRole('navigation', { name: 'Public navigation' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /search public obituary notices/i })).toHaveAttribute('href', '/')
+  })
+
+  it('starts Auth0 sign-in with the email', async () => {
+    window.history.replaceState({}, '', '/sign-in')
+    mockGuestApi()
+    const auth = staffAuth()
+    render(<App clientAuth={auth} />)
+
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: ' marie.dubois@sunlife.com ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(auth.signIn).toHaveBeenCalledExactlyOnceWith('marie.dubois@sunlife.com')
+  })
+
+  it('shows an unsuccessful Auth0 sign-in on the sign-in page without a session', async () => {
+    const fetch = vi.fn().mockResolvedValue(response(401))
+    vi.stubGlobal('fetch', fetch)
+    // Auth0 sends failed sign-ins back to "/" (the redirect URI).
+    window.history.replaceState({}, '', '/?error=access_denied&state=abc')
+    render(<App clientAuth={staffAuth(undefined, 'Sign-in was cancelled or access was denied.')} />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in was cancelled or access was denied.')
+    expect(window.location.pathname).toBe('/sign-in')
+    expect(window.location.search).toBe('')
+    expect(fetch).toHaveBeenCalledWith('/api/me', expect.not.objectContaining({ headers: expect.anything() }))
+    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
+
+    // The public site stays reachable after a failed sign-in.
+    fireEvent.click(screen.getByRole('link', { name: /search public obituary notices/i }))
+    expect(await screen.findByRole('heading', { name: 'Obituaries' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it.each([
+    ['EMPLOYEE', 'Marie Dubois', 'Employee'],
+    ['MANAGER', 'Luc Bergeron', 'Manager'],
+  ] as const)('takes a signed-in %s from /sign-in to their home page', async (role, name, label) => {
+    window.history.replaceState({}, '', '/sign-in')
+    const fetch = mockApi(role)
+    render(<App clientAuth={staffAuth('staff-token')} />)
+
+    expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
+    expect(screen.getByText(name)).toBeInTheDocument()
+    expect(screen.getByText(label)).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith('/api/me', expect.objectContaining({
+      headers: { Authorization: 'Bearer staff-token' },
+    }))
+  })
+
+  it('takes a signed-in client from /sign-in to Obituaries', async () => {
+    window.history.replaceState({}, '', '/sign-in')
+    mockApi('CLIENT')
+    render(<App clientAuth={staffAuth('client-token')} />)
+
+    expect(await screen.findByRole('heading', { name: 'Obituaries' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('keeps manager pages from a signed-in employee', async () => {
+    window.history.replaceState({}, '', '/transfers')
+    mockApi('EMPLOYEE')
+    render(<App clientAuth={staffAuth('employee-token')} />)
+
+    expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument()
+  })
+})
+
+describe('NTF-16 sign-out', () => {
+  it('signs a staff member out to the sign-in page, once', async () => {
+    mockApi('EMPLOYEE')
+    const auth = staffAuth('employee-token')
+    render(<App clientAuth={auth} />)
+
+    const signOut = await screen.findByRole('button', { name: 'Sign out' })
+    expect(signOut).toBeEnabled()
+    fireEvent.click(signOut)
+    fireEvent.click(signOut)
+    expect(auth.signOut).toHaveBeenCalledExactlyOnceWith('/sign-in')
+    expect(signOut).toBeDisabled()
+  })
+
+  it('signs a client out to the public home page', async () => {
+    mockApi('CLIENT')
+    const auth = staffAuth('client-token')
+    render(<App clientAuth={auth} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(auth.signOut).toHaveBeenCalledExactlyOnceWith()
+  })
+
+  it.each(['/', '/investigations', '/reports', '/statistics', '/support', '/accounts', '/transfers'])(
+    'does not open the protected page %s once the session has ended', async (path) => {
+      // After sign-out Auth0 has no session, so there is no token and the API answers 401.
+      window.history.replaceState({}, '', path)
+      const fetch = vi.fn().mockResolvedValue(response(401))
+      vi.stubGlobal('fetch', fetch)
+      render(<App clientAuth={staffAuth()} />)
+
+      expect(await screen.findByRole('link', { name: 'Staff sign in' })).toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+      expect(fetch).toHaveBeenCalledWith('/api/me', expect.not.objectContaining({ headers: expect.anything() }))
+    })
+
+  it('lets the user sign in again after signing out', async () => {
+    window.history.replaceState({}, '', '/sign-in')
+    mockGuestApi()
+    const auth = staffAuth()
+    render(<App clientAuth={auth} />)
+
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'marie.dubois@sunlife.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(auth.signIn).toHaveBeenCalledWith('marie.dubois@sunlife.com')
   })
 })

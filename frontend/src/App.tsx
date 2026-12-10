@@ -1,6 +1,7 @@
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
 import AppShell from './AppShell'
 import PublicShell from './PublicShell'
+import SignInPage from './SignInPage'
 import StatisticsPage from './StatisticsPage'
 import TransferDestinationPage from './TransferDestinationPage'
 import { useCurrentUser } from './auth'
@@ -20,11 +21,17 @@ function MessagePage({ title, message }: { title: string; message: string }) {
   )
 }
 
-/** NTF-4: client sign-in with Auth0. Absent when Auth0 is not configured. */
+/**
+ * Sign-in through Auth0: clients (NTF-4) and staff (NTF-21). Absent when Auth0 is not configured.
+ */
 export type ClientAuth = {
   getAccessToken?: GetAccessToken
-  signIn: () => void
-  signOut: () => void
+  /** Opens Auth0 Universal Login, pre-filled with the email when given. */
+  signIn: (email?: string) => void
+  /** NTF-16: ends the Auth0 session and returns to `returnTo` (an app path, default "/"). */
+  signOut: (returnTo?: string) => void
+  /** NTF-21: why the last Auth0 sign-in failed or was cancelled; null when it did not. */
+  signInError?: string | null
 }
 
 function TransfersPage() {
@@ -44,17 +51,25 @@ function ManagerOnly({ user }: { user: User }) {
 }
 
 function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: ClientAuth }) {
+  const { search } = useLocation()
   if (!user || user.role === 'CLIENT') {
+    // NTF-21: Auth0 returns failed or cancelled sign-ins to "/?error=..."; show them on the
+    // sign-in page. Only while the error is in the URL, so "/" still opens the public site later.
+    const signInFailed = !user && Boolean(clientAuth?.signInError) && new URLSearchParams(search).has('error')
     return (
       <Routes>
+        {/* NTF-21: the Figma "Start / Sign in" page has its own header, outside the public shell.
+            A signed-in client has nothing to sign in to, so goes home. */}
+        <Route path="sign-in" element={user
+          ? <Navigate to="/" replace />
+          : <SignInPage signIn={clientAuth?.signIn} error={clientAuth?.signInError} />} />
         <Route element={<PublicShell isClient={user?.role === 'CLIENT'} clientAuth={clientAuth} />}>
-          <Route index element={<PlaceholderPage title="Obituaries" />} />
+          <Route index element={signInFailed ? <Navigate to="/sign-in" replace /> : <PlaceholderPage title="Obituaries" />} />
           <Route path="browse" element={<PlaceholderPage title="Browse notices" />} />
           <Route path="newspapers" element={<PlaceholderPage title="Newspapers" />} />
           <Route path="how-it-works" element={<PlaceholderPage title="How it works" />} />
           <Route path="help" element={<PlaceholderPage title="Help" />} />
           <Route path="notices/:id" element={<PlaceholderPage title="Notice details" />} />
-          <Route path="sign-in" element={<PlaceholderPage title="Sign in" />} />
           {['investigations', 'reports', 'statistics', 'support', 'accounts', 'transfers', 'transfers/destination'].map((path) =>
             <Route key={path} path={path} element={<Navigate to="/" replace />} />)}
           <Route path="*" element={<MessagePage title="Page not found" message="We couldn't find the page you're looking for." />} />
@@ -65,7 +80,9 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
 
   return (
     <Routes>
-      <Route element={<AppShell user={user} />}>
+      {/* NTF-21: staff are already signed in. */}
+      <Route path="sign-in" element={<Navigate to="/" replace />} />
+      <Route element={<AppShell user={user} onSignOut={clientAuth ? () => clientAuth.signOut('/sign-in') : undefined} />}>
         <Route index element={<PlaceholderPage title="Home" />} />
         <Route path="investigations" element={<PlaceholderPage title="Investigations" />} />
         <Route path="reports" element={<PlaceholderPage title="Reports" />} />
