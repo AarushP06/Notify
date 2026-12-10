@@ -65,6 +65,9 @@ server:
         path: /
 
 notify:
+  timezone: ${NOTIFY_TIMEZONE:America/Toronto}
+  statistics:
+    source: ${NOTIFY_STATISTICS_SOURCE:mock}
   auth0:
     # Used by registration to create the Auth0 login (public sign-up endpoint, no secret needed).
     domain: ${AUTH0_DOMAIN:}

@@ -302,6 +302,36 @@ For the Vite dev server, put `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID` and
 Until Auth0 is configured, requests carrying a token fail with HTTP 500 because
 the placeholder issuer cannot be reached; requests without a token get 401.
 
+## Statistics dashboard (NTF-35)
+
+Signed-in employees and managers can open `/statistics`. The page requests
+`GET /api/statistics/overview?period=30d` by default; the 7, 30 and 90 day
+buttons select `7d`, `30d` and `90d`. Clients cannot call this API.
+The response uses the caller's role: employees see personal case statistics,
+while managers see team-wide notices, possible matches and confirmed deaths.
+
+The obituary, match and review tables are planned in E02/E03, so the statistics
+source is temporary. `NOTIFY_STATISTICS_SOURCE=mock` is the default and returns
+fixed demonstration totals for each period, with `lastUpdated` set to today's
+date in `America/Toronto` and `sample: true`. Set `NOTIFY_TIMEZONE` to change
+that timezone. The mock response also includes previous-period totals,
+average days to close, and dated notice/match points with a fixed weekly pattern
+for the overview chart. It also returns assigned and closed case totals and
+series, a match-status breakdown, and funnel stages; the mock values stay
+consistent across the cards and charts. The manager mock includes a sample
+source collection issue; the empty source has no issue. Match quality and the
+manager's Sources tab are placeholders, and
+Export, Create report, Filters, and Custom are disabled until those features
+are built.
+The page labels these totals **Sample data**. Set
+`NOTIFY_STATISTICS_SOURCE=empty` to return zero totals, `lastUpdated: null`,
+`hasData: false` and `sample: false` for the empty-state view. No business tables
+or migrations are needed for either source.
+
+Set the variable in the root `.env` when using Compose, or in the IntelliJ
+backend Run Configuration's environment variables. Restart the backend after
+changing it. Only `mock` and `empty` are supported.
+
 ## Staff sign-in and sign-out with Auth0 (NTF-21, NTF-16)
 
 **Sign in** (`/sign-in`, the Figma "Start / Sign in" frame, opened from **Staff sign in**):
@@ -327,6 +357,7 @@ Auth0 ends its session, then returns staff to `/sign-in` and clients to `/`. Aft
 protected pages show the public site (no token, `/api/me` answers 401), the API rejects
 calls without a valid token (401/403), and pages restored by the Back button are
 reloaded so they check the session again.
+
 ## Secrets and environment configuration (NTF-5)
 
 Secrets stay in local process environments or protected deployment configuration;
@@ -426,6 +457,7 @@ Removing a value from the latest source does not remove it from history. Reposit
 administrators must coordinate any history rewrite and clone cleanup. Do not force
 push or rotate another teammate's credentials yourself. Share only file, line and
 commit identifiers in reports, never the credential.
+
 ## Transfer destination (NTF-24)
 
 A manager sets where confirmed-death transfers are sent on **Transfers > Set the transfer
