@@ -96,8 +96,8 @@ E2E verification: **4 executed, 4 passed, 0 failed, 0 skipped**. Mobile testing 
 ## How to Test
 
 1. Check out `feature/NTF-7-https-security`.
-2. Configure `.env` according to the README.
-3. Generate and trust the localhost development certificate using the README's mkcert instructions.
+2. Configure `.env` according to [Environment Setup](../../docs/environment.md).
+3. Generate and trust the localhost development certificate using the [mkcert instructions](../../docs/running-project.md#generate-and-trust-a-local-certificate-ntf-7).
 4. Start Docker Desktop.
 5. From the repository root, run:
 

@@ -13,7 +13,8 @@ private app/database ports, secure servlet-cookie defaults and forwarding-header
 sanitization. Existing registration, roles, JWT validation, CSRF settings and
 migrations are preserved. React already uses relative API URLs; no UI redesign
 or authentication replacement was needed. The Dockerfile and development Compose
-override did not need edits. See README for architecture and cross-platform setup.
+override did not need edits. See [architecture](architecture.md) and
+[getting started](getting-started.md) for cross-platform setup.
 
 **Ready for code review; not ready to close both Jira acceptance criteria.**
 The app is running locally. No commit, push, merge or PR was performed.
@@ -29,7 +30,7 @@ docker compose up --build -d --wait --wait-timeout 180
 docker compose ps
 ```
 
-New clones must first follow README mkcert/.env setup. Upgrading a pre-HTTPS stack
+New clones must first follow the [mkcert and `.env` setup](getting-started.md). Upgrading a pre-HTTPS stack
 may require `docker compose down` once to recreate the network, without `--volumes`.
 HTTP: http://localhost:8080. HTTPS: https://localhost:8443.
 Status endpoint: https://localhost:8443/api/status.
@@ -145,7 +146,7 @@ The GitHub-ready PR description is in [NTF-7-pr.md](NTF-7-pr.md).
 5. Show the embedded Tomcat test's Secure/HttpOnly/Lax assertions as configuration
    evidence. If a real cookie-based session is later integrated, inspect its flags
    in DevTools Storage/Application without showing or copying its value.
-6. Run `npm run test:e2e` from frontend with NODE_EXTRA_CA_CERTS set per README.
+6. Run `npm run test:e2e` from frontend with NODE_EXTRA_CA_CERTS set per [HTTPS verification](https-security.md#https-verification-browser-tests-and-coverage).
    Show four passes and the desktop/Pixel 7 profiles; optionally open the HTML report.
 
 ## Remaining limitations

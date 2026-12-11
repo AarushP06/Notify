@@ -72,7 +72,7 @@ No public/deployed production TLS or real Auth0 login/logout verification is cla
 
 ## Instructions to test
 
-Follow README certificate setup, then from the repository root:
+Follow the [local certificate setup](getting-started.md#generate-and-trust-a-local-certificate-ntf-7), then from the repository root:
 
 ```powershell
 docker compose config --quiet
