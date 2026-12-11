@@ -24,7 +24,10 @@ export default function Auth0App() {
   const clientAuth = useMemo<ClientAuth>(() => ({
     getAccessToken: isAuthenticated ? () => getAccessTokenSilently() : undefined,
     // NTF-21: Auth0 Universal Login checks the password; Notify never sees it.
-    signIn: (email) => void loginWithRedirect(email ? { authorizationParams: { login_hint: email } } : undefined),
+    // prompt: 'login' always asks for the password, even if Auth0 remembers a previous sign-in.
+    signIn: (email) => void loginWithRedirect({
+      authorizationParams: email ? { login_hint: email, prompt: 'login' } : { prompt: 'login' },
+    }),
     // NTF-16: logout() clears the tokens cached in localStorage and ends the Auth0 session, then
     // Auth0 returns to this app. Every returnTo URL must be in Auth0's "Allowed Logout URLs".
     signOut: (returnTo = '/') => void logout({ logoutParams: { returnTo: window.location.origin + returnTo } }),

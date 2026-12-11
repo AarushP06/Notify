@@ -59,7 +59,7 @@ describe('Auth0App (NTF-21 sign-in, NTF-16 sign-out)', () => {
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'marie.dubois@sunlife.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(auth0.loginWithRedirect).toHaveBeenCalledExactlyOnceWith({
-      authorizationParams: { login_hint: 'marie.dubois@sunlife.com' },
+      authorizationParams: { login_hint: 'marie.dubois@sunlife.com', prompt: 'login' },
     })
   })
 
