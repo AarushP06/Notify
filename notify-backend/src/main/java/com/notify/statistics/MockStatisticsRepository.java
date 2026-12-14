@@ -4,9 +4,34 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import com.notify.security.Role;
 
 class MockStatisticsRepository implements StatisticsRepository {
+    @Override
+    public Map<UUID, EmployeeMetrics> workloadByEmployee(List<UUID> employeeIds) {
+        return employeeIds.stream().collect(Collectors.toUnmodifiableMap(id -> id, id ->
+                new EmployeeMetrics(1 + Math.floorMod(id.hashCode(), 9),
+                        Math.floorMod(id.hashCode() >>> 4, 3),
+                        3.0 + Math.floorMod(id.hashCode() >>> 8, 30) / 10.0)));
+    }
+
+    @Override
+    public WorkloadTotals workloadTotals() {
+        return new WorkloadTotals(2, 3, 3, 8, 6, List.of(
+                new TransferStatusCount(TransferStatus.WAITING_FOR_APPROVAL, 2),
+                new TransferStatusCount(TransferStatus.SENT_TO_POLICY_ADMINISTRATION, 14),
+                new TransferStatusCount(TransferStatus.REJECTED, 1),
+                new TransferStatusCount(TransferStatus.RECALLED, 1)));
+    }
+
+    @Override
+    public boolean sample() {
+        return true;
+    }
+
     private static final int[] WEEKDAY_WEIGHTS = {95, 110, 125, 120, 100, 55, 45};
     private static final int[] WAVE = {0, 12, -9, 7, -5, 11, -7, 4};
     private final Clock clock;

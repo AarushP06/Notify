@@ -74,6 +74,34 @@ destination** (`/transfers/destination`): a team, a delivery method and an addre
 To try it locally as a manager, run the backend with the `dev` profile and
 `NOTIFY_DEV_USER_ROLE=MANAGER` (see `application-dev.yaml`).
 
+### Team workload (NTF-29)
+
+Managers can open **Home > Team workload** to compare open investigations by active
+employee account. The counts are stable sample values in the `mock` statistics source and zero
+in the `empty` source until investigation records exist. Metrics for all employees come from one
+batch source call; sorting works in either direction without refetching.
+Employees opening `/workload` return to `/statistics`.
+
+For a local-only Compose session, set `NOTIFY_DEV_USER_ROLE=MANAGER` (or `EMPLOYEE`)
+and start with `docker compose -f compose.yaml -f compose.dev.yaml up`. The opt-in
+override enables the `dev` profile; the default `docker compose up` does not accept
+dev sign-in settings from `.env`. Never load `compose.dev.yaml` in a deployed stack.
+Create employee accounts on the Accounts page to populate the workload list on a fresh database.
+
+The Playwright E2E suite uses the isolated Compose runner to seed active employees,
+an inactive employee, and a manager in PostgreSQL. It checks the manager Home link,
+real employee list, summary consistency, sorting, load percentages, and the disabled
+Reassign button. It also checks that an employee gets HTTP 403 and is redirected to
+Statistics, and that the empty statistics source shows zeros without a Sample data badge.
+The shared runner still requires the localhost TLS certificates described in the
+browser testing section below, even though these workload checks use loopback HTTP.
+Run both desktop Chromium and Pixel 7 with:
+
+```powershell
+cd frontend
+npm run test:e2e -- team-workload.spec.ts
+```
+
 ### Browser (E2E) tests for NTF-4 and NTF-24
 
 `client-registration.spec.ts` and `transfer-destination.spec.ts` run in the same isolated

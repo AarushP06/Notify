@@ -18,6 +18,7 @@ const pageTitles: Record<string, string> = {
   '/investigations': 'Investigations',
   '/reports': 'Reports',
   '/statistics': 'Statistics',
+  '/workload': 'Home  /  Team workload',
   '/accounts': 'Accounts',
   '/transfers': 'Transfers',
   '/transfers/destination': 'Transfers  /  Destination',
@@ -26,9 +27,12 @@ const pageTitles: Record<string, string> = {
   '/access-denied': 'Access denied',
 }
 
-function NavigationItem({ label, to, icon }: { label: string; to: string; icon: string }) {
+function NavigationItem({ label, to, icon, activeOnWorkload = false }:
+  { label: string; to: string; icon: string; activeOnWorkload?: boolean }) {
+  const { pathname } = useLocation()
   return (
-    <NavLink to={to} end={to === '/'} className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
+    <NavLink to={to} end={to === '/'} className={({ isActive }) =>
+      'nav-link' + (isActive || (activeOnWorkload && pathname === '/workload') ? ' active' : '')}>
       <img src={icon} alt="" />
       <span>{label}</span>
     </NavLink>
@@ -80,7 +84,7 @@ function Sidebar({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
       <nav className="sidebar-nav" aria-label="Main navigation">
         <div className="nav-group">
           <div className="nav-heading">WORK</div>
-          <NavigationItem label="Home" to="/" icon={user.role === 'MANAGER' ? homeManagerIcon : homeEmployeeIcon} />
+          <NavigationItem label="Home" to="/" activeOnWorkload icon={user.role === 'MANAGER' ? homeManagerIcon : homeEmployeeIcon} />
           <NavigationItem label="Investigations" to="/investigations" icon={investigationsIcon} />
           <NavigationItem label="Reports" to="/reports" icon={reportsIcon} />
         </div>
