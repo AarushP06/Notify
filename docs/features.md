@@ -85,6 +85,20 @@ For a local Compose session, set `SPRING_PROFILES_ACTIVE=dev` and
 `NOTIFY_DEV_USER_ROLE=MANAGER` (or `EMPLOYEE`) before `docker compose up`. Create employee
 accounts on the Accounts page to populate the workload list on a fresh database.
 
+The Playwright E2E suite uses the isolated Compose runner to seed active employees,
+an inactive employee, and a manager in PostgreSQL. It checks the manager Home link,
+real employee list, summary consistency, sorting, load percentages, and the disabled
+Reassign button. It also checks that an employee gets HTTP 403 and is redirected to
+Statistics, and that the empty statistics source shows zeros without a Sample data badge.
+The shared runner still requires the localhost TLS certificates described in the
+browser testing section below, even though these workload checks use loopback HTTP.
+Run both desktop Chromium and Pixel 7 with:
+
+```powershell
+cd frontend
+npm run test:e2e -- team-workload.spec.ts
+```
+
 ### Browser (E2E) tests for NTF-4 and NTF-24
 
 `client-registration.spec.ts` and `transfer-destination.spec.ts` run in the same isolated
