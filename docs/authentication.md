@@ -94,14 +94,38 @@ Advanced Settings > Grant Types and turn on **Password**, then save. Without it 
 answers 503 and logs `error unauthorized_client`. The backend needs `AUTH0_DOMAIN`,
 `AUTH0_CLIENT_ID` and `AUTH0_AUDIENCE` (Compose already passes them).
 
+If the token Auth0 returns is refused by Notify (`/api/me` answers 401, for example a wrong
+`AUTH0_AUDIENCE`), the sign-in page says so instead of waiting. An account refused by a
+post-login Action (`api.access.deny`, e.g. a suspended account) or one that needs
+multi-factor authentication gets its own message, not "unavailable".
+
 **Security trade-offs of embedded sign-in:** the password now passes through Notify's
 backend for one request, so it must only be sent over HTTPS (Caddy in Compose). It is
 never stored, logged, or included in error messages (`SignInRequest.toString()` hides it,
-and only Auth0's error code is logged). Auth0's brute-force protection now sees every
-attempt as coming from the Notify server's IP address, so too many failed attempts for
-one user block that user from every location until it is unblocked in Auth0. Auth0 also
-recommends the hosted login page over the password grant; NTF-57 chose a seamless page
-instead. NTF-18 (limit repeated failed sign-ins) should add Notify's own limit per client IP.
+and only Auth0's error code is logged). Auth0 also recommends the hosted login page over
+the password grant; NTF-57 chose a seamless page instead.
+
+**Lock-out protection.** With the public SPA client, Auth0 sees every attempt as coming from
+the Notify server's IP address. So that nobody can use `/api/auth/sign-in` to lock people out,
+Notify limits attempts **before** calling Auth0 (`SignInAttemptLimiter`, settings
+`notify.sign-in.limit.*`):
+
+- at most **5 wrong passwords per email** in 15 minutes. That is below Auth0's brute-force
+  threshold of 10, so Notify never sends the attempt that would make Auth0 block the account.
+  At worst the email is paused in Notify for 15 minutes;
+- at most **20 attempts per IP address** in 15 minutes, so one machine cannot spray passwords
+  and get the server's IP blocked by Auth0 for everyone.
+
+Refused attempts get HTTP 429 with `Retry-After`. Counts are in memory and reset on restart.
+
+**Real client IP (recommended for deployment):** create a **Regular Web Application** in Auth0
+(confidential, Token Endpoint Auth Method "Client Secret (Post)"), enable the **Password**
+grant and the `Username-Password-Authentication` connection for it, and turn on **Trust Token
+Endpoint IP Header** in its Advanced Settings > OAuth. Put its client ID and secret in `.env`
+as `AUTH0_SIGNIN_CLIENT_ID` and `AUTH0_SIGNIN_CLIENT_SECRET`. The backend then signs in with
+that application and sends each person's IP address in the `auth0-forwarded-for` header, so
+Auth0's own protection works per person again. Without these two values the SPA client is
+used and only Notify's limits apply.
 
 Staff roles come from the Auth0 user's `app_metadata.roles`, which Manage User Accounts
 (NTF-3) sets, with Auth0 RBAC as a fallback (roles `EMPLOYEE` and `MANAGER` under User

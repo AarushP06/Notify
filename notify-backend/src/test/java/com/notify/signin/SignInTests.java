@@ -1,5 +1,6 @@
 package com.notify.signin;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,8 +20,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -55,18 +58,81 @@ class SignInTests {
     @MockitoBean
     private JwtDecoder jwtDecoder;
 
+    @Autowired
+    private SignInAttemptLimiter limiter;
+
+    @BeforeEach
+    void noRecordedAttempts() {
+        limiter.clear();
+    }
+
     private ResultActions signIn(String email, String password) throws Exception {
+        return signInFrom("127.0.0.1", email, password);
+    }
+
+    private ResultActions signInFrom(String ip, String email, String password) throws Exception {
         return mockMvc.perform(post("/api/auth/sign-in").contentType(MediaType.APPLICATION_JSON)
+                .with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                })
                 .content("""
                         {"email": "%s", "password": "%s"}
                         """.formatted(email, password)));
+    }
+
+    // Review fix: the public endpoint cannot be used to lock people out.
+
+    @Test
+    void wrongPasswordsForOneEmailStopBeforeAuth0WouldBlockTheAccount() throws Exception {
+        doThrow(new SignInException(SignInException.Reason.WRONG_CREDENTIALS))
+                .when(gateway).signIn(eq("luc.bergeron@sunlife.com"), any(), any());
+
+        // Five wrong passwords, from different machines, reach Auth0 (its own limit is 10).
+        for (int i = 1; i <= 5; i++) {
+            signInFrom("198.51.100." + i, "luc.bergeron@sunlife.com", PASSWORD).andExpect(status().isUnauthorized());
+        }
+        // The sixth is refused by Notify without calling Auth0, and says when to try again.
+        signInFrom("198.51.100.99", " Luc.Bergeron@SunLife.com ", PASSWORD)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.detail").value("Too many sign-in attempts. Please wait a few minutes and try again."));
+        verify(gateway, times(5)).signIn(any(), any(), any());
+
+        // Other people can still sign in.
+        when(gateway.signIn(eq("marie.dubois@sunlife.com"), eq(PASSWORD), any()))
+                .thenReturn(new SignInResponse(TOKEN, 600L));
+        signInFrom("198.51.100.99", "marie.dubois@sunlife.com", PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void oneMachineCannotSprayPasswordsAcrossManyEmails() throws Exception {
+        doThrow(new SignInException(SignInException.Reason.WRONG_CREDENTIALS)).when(gateway).signIn(any(), any(), any());
+
+        for (int i = 1; i <= 20; i++) {
+            signInFrom("203.0.113.9", "person" + i + "@example.test", PASSWORD).andExpect(status().isUnauthorized());
+        }
+        signInFrom("203.0.113.9", "person21@example.test", PASSWORD).andExpect(status().isTooManyRequests());
+        verify(gateway, times(20)).signIn(any(), any(), any());
+
+        // Another machine is not affected.
+        signInFrom("203.0.113.10", "person21@example.test", PASSWORD).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void theRealClientIpIsPassedToTheGateway() throws Exception {
+        when(gateway.signIn(any(), any(), any())).thenReturn(new SignInResponse(TOKEN, 600L));
+
+        signInFrom("192.0.2.44", "marie.dubois@sunlife.com", PASSWORD).andExpect(status().isOk());
+
+        verify(gateway).signIn("marie.dubois@sunlife.com", PASSWORD, "192.0.2.44");
     }
 
     // Scenario 1: Seamless sign-in
 
     @Test
     void validCredentialsReturnTheAccessTokenWithoutASession() throws Exception {
-        when(gateway.signIn("marie.dubois@sunlife.com", PASSWORD))
+        when(gateway.signIn(eq("marie.dubois@sunlife.com"), eq(PASSWORD), any()))
                 .thenReturn(new SignInResponse(TOKEN, 86400L));
 
         signIn(" marie.dubois@sunlife.com ", PASSWORD)
@@ -82,7 +148,7 @@ class SignInTests {
 
     @Test
     void wrongCredentialsGiveOneMessageForEmailAndPassword() throws Exception {
-        doThrow(new SignInException(SignInException.Reason.WRONG_CREDENTIALS)).when(gateway).signIn(any(), any());
+        doThrow(new SignInException(SignInException.Reason.WRONG_CREDENTIALS)).when(gateway).signIn(any(), any(), any());
 
         signIn("marie.dubois@sunlife.com", PASSWORD)
                 .andExpect(status().isUnauthorized())
@@ -92,15 +158,24 @@ class SignInTests {
 
     @Test
     void otherFailuresHaveNonTechnicalMessages() throws Exception {
-        doThrow(new SignInException(SignInException.Reason.TOO_MANY_ATTEMPTS)).when(gateway).signIn(any(), any());
+        doThrow(new SignInException(SignInException.Reason.TOO_MANY_ATTEMPTS)).when(gateway).signIn(any(), any(), any());
         signIn("a@example.test", PASSWORD).andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.detail").value("Too many sign-in attempts. Please wait a few minutes and try again."));
 
-        doThrow(new SignInException(SignInException.Reason.BLOCKED)).when(gateway).signIn(any(), any());
+        doThrow(new SignInException(SignInException.Reason.BLOCKED)).when(gateway).signIn(any(), any(), any());
         signIn("a@example.test", PASSWORD).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail").value("This account is blocked. Contact your manager to restore access."));
 
-        doThrow(new SignInException(SignInException.Reason.UNAVAILABLE)).when(gateway).signIn(any(), any());
+        doThrow(new SignInException(SignInException.Reason.DENIED)).when(gateway).signIn(any(), any(), any());
+        signIn("a@example.test", PASSWORD).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("This account can't sign in to Notify right now. Contact your manager."));
+
+        doThrow(new SignInException(SignInException.Reason.MFA_REQUIRED)).when(gateway).signIn(any(), any(), any());
+        signIn("a@example.test", PASSWORD).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value(
+                        "This account needs an extra sign-in step that Notify doesn't support yet. Contact your manager."));
+
+        doThrow(new SignInException(SignInException.Reason.UNAVAILABLE)).when(gateway).signIn(any(), any(), any());
         signIn("a@example.test", PASSWORD).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.detail").value("Sign-in is unavailable right now. Please try again in a few minutes."));
     }
@@ -112,7 +187,7 @@ class SignInTests {
         signIn("a@example.test", "").andExpect(status().isBadRequest());
         mockMvc.perform(post("/api/auth/sign-in").contentType(MediaType.APPLICATION_JSON).content("not json"))
                 .andExpect(status().isBadRequest());
-        verify(gateway, never()).signIn(any(), any());
+        verify(gateway, never()).signIn(any(), any(), any());
     }
 
     // Scenario 3: protected endpoints still need a valid token
@@ -127,7 +202,7 @@ class SignInTests {
 
     @Test
     void thePasswordIsNeverLoggedOrEchoed(CapturedOutput output) throws Exception {
-        doThrow(new SignInException(SignInException.Reason.UNAVAILABLE)).when(gateway).signIn(any(), any());
+        doThrow(new SignInException(SignInException.Reason.UNAVAILABLE)).when(gateway).signIn(any(), any(), any());
 
         String body = signIn("a@example.test", PASSWORD).andReturn().getResponse().getContentAsString();
 

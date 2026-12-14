@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clearSession, readSession, requestSignIn, saveSession } from './session'
+import { checkAccount, clearSession, readSession, requestSignIn, saveSession } from './session'
 
 const generatedPassword = `Aa1${crypto.randomUUID()}`
 const token1 = `t-${crypto.randomUUID()}`
@@ -33,6 +33,27 @@ describe('NTF-57 session storage', () => {
     saveSession({ accessToken: token1, expiresAt: Date.now() + 60_000 })
     clearSession()
     expect(readSession()).toBeNull()
+  })
+})
+
+describe('NTF-57 checkAccount', () => {
+  it('accepts a token that Notify accepts', async () => {
+    const fetch = vi.fn().mockResolvedValue(json(200, { name: 'Marie Dubois', role: 'EMPLOYEE' }))
+    vi.stubGlobal('fetch', fetch)
+
+    expect(await checkAccount(token1)).toBeNull()
+    expect(fetch).toHaveBeenCalledWith('/api/me', expect.objectContaining({
+      headers: { Authorization: `Bearer ${token1}` },
+    }))
+  })
+
+  it('explains when Notify refuses the token, or cannot be reached', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(401, {})))
+    expect(await checkAccount(token1)).toBe(
+      'Your sign-in worked, but Notify could not open your account. Contact your manager if this keeps happening.')
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    expect(await checkAccount(token1)).toBe('Sign-in is unavailable right now. Please try again in a few minutes.')
   })
 })
 

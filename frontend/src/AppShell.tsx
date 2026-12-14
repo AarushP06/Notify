@@ -58,7 +58,7 @@ function SignOutButton({ onSignOut }: { onSignOut?: () => void }) {
       aria-label="Sign out"
       disabled={signingOut}
       onClick={() => {
-        // One click is enough: the page leaves for Auth0's logout endpoint.
+        // One click is enough: sign-out deletes the stored token and reloads Notify (NTF-57).
         setSigningOut(true)
         onSignOut()
       }}

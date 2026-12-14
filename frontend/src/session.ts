@@ -51,6 +51,26 @@ export function takeSignInEmail(): string {
   return email
 }
 
+/**
+ * After Auth0 accepts the credentials, checks that Notify accepts the token too (GET /api/me).
+ * Returns null when it does, or a message to show on the sign-in page.
+ */
+export async function checkAccount(accessToken: string): Promise<string | null> {
+  try {
+    const response = await fetch('/api/me', {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+    if (response.ok) return null
+    if (response.status === 401 || response.status === 403) {
+      return 'Your sign-in worked, but Notify could not open your account. Contact your manager if this keeps happening.'
+    }
+  } catch {
+    // Same message as an outage below.
+  }
+  return UNAVAILABLE
+}
+
 export type SignInResult = { ok: true; session: Session } | { ok: false; message: string }
 
 const UNAVAILABLE = 'Sign-in is unavailable right now. Please try again in a few minutes.'

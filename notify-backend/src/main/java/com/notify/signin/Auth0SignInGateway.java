@@ -26,25 +26,38 @@ import org.springframework.web.client.RestClientException;
  *
  * <p>The password passes through Notify only for this one request: it is never stored, and never
  * written to logs or error messages. Only Auth0's error code is logged.
+ *
+ * <p><b>Real client IP:</b> when a confidential Auth0 application is configured
+ * ({@code AUTH0_SIGNIN_CLIENT_ID} and {@code AUTH0_SIGNIN_CLIENT_SECRET}, with "Trust Token Endpoint IP
+ * Header" turned on in Auth0), the request is authenticated with that application and sends the
+ * person's IP address in the {@code auth0-forwarded-for} header. Auth0's brute-force protection then
+ * counts attempts per real IP instead of treating everyone as the Notify server. Without it, the
+ * public SPA client is used and Auth0 sees the server's IP ({@link SignInAttemptLimiter} still applies).
  */
 @Component
 public class Auth0SignInGateway {
 
     static final String PASSWORD_REALM_GRANT = "http://auth0.com/oauth/grant-type/password-realm";
+    static final String FORWARDED_FOR_HEADER = "auth0-forwarded-for";
 
     private static final Logger log = LoggerFactory.getLogger(Auth0SignInGateway.class);
 
     private final RestClient restClient;
     private final String clientId;
+    private final String clientSecret;
     private final String audience;
     private final String connection;
 
     @Autowired
     public Auth0SignInGateway(@Value("${notify.auth0.domain:}") String domain,
-                              @Value("${notify.auth0.client-id:}") String clientId,
+                              @Value("${notify.auth0.client-id:}") String spaClientId,
+                              @Value("${notify.auth0.sign-in.client-id:}") String confidentialClientId,
+                              @Value("${notify.auth0.sign-in.client-secret:}") String confidentialClientSecret,
                               @Value("${spring.security.oauth2.resourceserver.jwt.audiences:}") String audience,
                               @Value("${notify.auth0.connection:Username-Password-Authentication}") String connection) {
-        this(RestClient.builder().requestFactory(timeouts()), domain, clientId, audience, connection);
+        this(RestClient.builder().requestFactory(timeouts()), domain,
+                confidentialClientId.isBlank() || confidentialClientSecret.isBlank() ? spaClientId : confidentialClientId,
+                confidentialClientId.isBlank() ? "" : confidentialClientSecret, audience, connection);
     }
 
     private static SimpleClientHttpRequestFactory timeouts() {
@@ -54,17 +67,26 @@ public class Auth0SignInGateway {
         return requestFactory;
     }
 
-    /** Tests pass a builder bound to a mock server. */
-    Auth0SignInGateway(RestClient.Builder restClientBuilder, String domain, String clientId, String audience,
-                       String connection) {
+    /** Tests pass a builder bound to a mock server. An empty {@code clientSecret} means the public SPA client. */
+    Auth0SignInGateway(RestClient.Builder restClientBuilder, String domain, String clientId, String clientSecret,
+                       String audience, String connection) {
         this.restClient = domain.isBlank() ? null : restClientBuilder.baseUrl("https://" + domain).build();
         this.clientId = clientId;
+        this.clientSecret = clientSecret;
         this.audience = audience;
         this.connection = connection;
     }
 
-    /** Returns Auth0's access token for these credentials, or throws a {@link SignInException}. */
-    public SignInResponse signIn(String email, String password) {
+    /** True when sign-ins carry the person's real IP to Auth0 (confidential application configured). */
+    public boolean forwardsClientIp() {
+        return !clientSecret.isBlank();
+    }
+
+    /**
+     * Returns Auth0's access token for these credentials, or throws a {@link SignInException}.
+     * {@code clientIp} is the person's IP address, sent to Auth0 only with a confidential application.
+     */
+    public SignInResponse signIn(String email, String password, String clientIp) {
         if (restClient == null || clientId.isBlank()) {
             throw new SignInException(SignInException.Reason.UNAVAILABLE);
         }
@@ -76,10 +98,16 @@ public class Auth0SignInGateway {
         body.put("scope", "openid");
         body.put("username", email);
         body.put("password", password);
+        if (forwardsClientIp()) body.put("client_secret", clientSecret);
         try {
             TokenResponse token = restClient.post()
                     .uri("/oauth/token")
                     .contentType(MediaType.APPLICATION_JSON)
+                    .headers(headers -> {
+                        if (forwardsClientIp() && clientIp != null && !clientIp.isBlank()) {
+                            headers.set(FORWARDED_FOR_HEADER, clientIp);
+                        }
+                    })
                     .body(body)
                     .retrieve()
                     .body(TokenResponse.class);
@@ -112,6 +140,13 @@ public class Auth0SignInGateway {
                 return new SignInException(SignInException.Reason.BLOCKED);
             case "too_many_attempts":
                 return new SignInException(SignInException.Reason.TOO_MANY_ATTEMPTS);
+            case "access_denied":
+                // An Auth0 Action refused the sign-in (api.access.deny), e.g. a suspended account.
+                log.info("Auth0 refused a sign-in through a post-login Action");
+                return new SignInException(SignInException.Reason.DENIED);
+            case "mfa_required":
+                log.info("Auth0 requires multi-factor authentication for a sign-in; Notify's page does not support it");
+                return new SignInException(SignInException.Reason.MFA_REQUIRED);
             default:
                 // e.g. unauthorized_client: the Password grant is not enabled on the Auth0 application.
                 log.warn("Auth0 refused the sign-in request (status {}, error {})",

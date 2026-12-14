@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import App from './App'
 import type { ClientAuth } from './App'
-import { clearSession, isSessionKey, readSession, requestSignIn, saveSession } from './session'
+import { checkAccount, clearSession, isSessionKey, readSession, requestSignIn, saveSession } from './session'
 import type { Session } from './session'
 
 /**
@@ -46,6 +46,9 @@ export default function SessionApp() {
     signIn: async (email, password) => {
       const result = await requestSignIn(email, password)
       if (!result.ok) return result.message
+      // Only keep the session if Notify accepts the token; otherwise the sign-in page would wait forever.
+      const accountMessage = await checkAccount(result.session.accessToken)
+      if (accountMessage) return accountMessage
       saveSession(result.session)
       setSession(result.session)
       return null

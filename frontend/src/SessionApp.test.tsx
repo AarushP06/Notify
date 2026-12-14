@@ -73,6 +73,21 @@ describe('SessionApp (NTF-57 seamless sign-in)', () => {
     expect(readSession()).toBeNull()
   })
 
+  it('does not get stuck on "Signing in…" when Notify refuses the new token', async () => {
+    // Auth0 accepts the password, but /api/me answers 401 (e.g. a wrong AUTH0_AUDIENCE).
+    mockBackend(`other-${staffToken}`, json(200, { accessToken: staffToken, expiresIn: 3600 }))
+    render(<SessionApp />)
+
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'marie.dubois@sunlife.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: generatedPassword } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your sign-in worked, but Notify could not open your account.')
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled()
+    expect(window.location.pathname).toBe('/sign-in')
+    expect(readSession()).toBeNull()
+  })
+
   it('keeps a staff member signed in after a reload', async () => {
     window.history.replaceState({}, '', '/')
     saveSession({ accessToken: staffToken, expiresAt: Date.now() + 60_000 })
