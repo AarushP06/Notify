@@ -50,6 +50,20 @@ while ([httpPort, origin.port || '443', managerPort].includes(employeePort) && !
   employeePort = await availablePort()
 }
 if ([httpPort, origin.port || '443', managerPort].includes(employeePort)) throw new Error('Employee port must differ from other test ports')
+const allocated = [httpPort, origin.port || '443', managerPort]
+async function distinctPort(configured?: string) {
+  if (configured) {
+    if (allocated.includes(configured)) throw new Error('E2E app ports must differ')
+    allocated.push(configured)
+    return configured
+  }
+  let port = await availablePort()
+  while (allocated.includes(port)) port = await availablePort()
+  allocated.push(port)
+  return port
+}
+const employeePort = await distinctPort(process.env.E2E_EMPLOYEE_PORT)
+const emptyManagerPort = await distinctPort(process.env.E2E_EMPTY_MANAGER_PORT)
 const env = {
   ...process.env,
   POSTGRES_DB: database,
@@ -71,6 +85,10 @@ const env = {
   E2E_EMPLOYEE_ORIGIN: `https://localhost:${employeePort}`,
   E2E_MANAGER_PORT: managerPort,
   E2E_MANAGER_ORIGIN: `http://localhost:${managerPort}`,
+  E2E_EMPLOYEE_PORT: employeePort,
+  E2E_EMPLOYEE_ORIGIN: `http://localhost:${employeePort}`,
+  E2E_EMPTY_MANAGER_PORT: emptyManagerPort,
+  E2E_EMPTY_MANAGER_ORIGIN: `http://localhost:${emptyManagerPort}`,
 }
 await access(env.TLS_CERT_FILE)
 await access(env.TLS_KEY_FILE)

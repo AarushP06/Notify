@@ -19,6 +19,7 @@ const pageTitles: Record<string, string> = {
   '/investigations': 'Investigations',
   '/reports': 'Reports',
   '/statistics': 'Statistics',
+  '/workload': 'Home  /  Team workload',
   '/accounts': 'Accounts',
   '/transfers': 'Transfers',
   '/transfers/destination': 'Transfers  /  Destination',
@@ -27,9 +28,12 @@ const pageTitles: Record<string, string> = {
   '/access-denied': 'Access denied',
 }
 
-function NavigationItem({ label, to, icon }: { label: string; to: string; icon: string }) {
+function NavigationItem({ label, to, icon, activeOnWorkload = false }:
+  { label: string; to: string; icon: string; activeOnWorkload?: boolean }) {
+  const { pathname } = useLocation()
   return (
-    <NavLink to={to} end={to === '/'} className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
+    <NavLink to={to} end={to === '/'} className={({ isActive }) =>
+      'nav-link' + (isActive || (activeOnWorkload && pathname === '/workload') ? ' active' : '')}>
       <img src={icon} alt="" />
       <span>{label}</span>
     </NavLink>
@@ -59,7 +63,7 @@ function SignOutButton({ onSignOut }: { onSignOut?: () => void }) {
       aria-label="Sign out"
       disabled={signingOut}
       onClick={() => {
-        // One click is enough: the page leaves for Auth0's logout endpoint.
+        // One click is enough: sign-out deletes the stored token and reloads Notify (NTF-57).
         setSigningOut(true)
         onSignOut()
       }}
@@ -83,6 +87,7 @@ function Sidebar({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
           <div className="nav-heading">WORK</div>
           <NavigationItem label="Home" to="/" icon={user.role === 'MANAGER' ? homeManagerIcon : homeEmployeeIcon} />
           <NavigationItem label="Search records" to="/search" icon={searchIcon} />
+          <NavigationItem label="Home" to="/" activeOnWorkload icon={user.role === 'MANAGER' ? homeManagerIcon : homeEmployeeIcon} />
           <NavigationItem label="Investigations" to="/investigations" icon={investigationsIcon} />
           <NavigationItem label="Reports" to="/reports" icon={reportsIcon} />
         </div>

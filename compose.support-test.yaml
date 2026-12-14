@@ -95,6 +95,25 @@ services:
     depends_on:
       app-employee:
         condition: service_healthy
+  # NTF-29: employee route/access check against the same isolated database.
+  app-employee:
+    extends:
+      service: app-manager
+    ports: !override
+      - "127.0.0.1:${E2E_EMPLOYEE_PORT:-8082}:8080"
+    environment:
+      NOTIFY_DEV_USER_NAME: E2E Employee
+      NOTIFY_DEV_USER_ROLE: EMPLOYEE
+
+  # NTF-29: an otherwise identical manager using the empty statistics source.
+  app-manager-empty:
+    extends:
+      service: app-manager
+    ports: !override
+      - "127.0.0.1:${E2E_EMPTY_MANAGER_PORT:-8083}:8080"
+    environment:
+      NOTIFY_DEV_USER_NAME: E2E Empty Manager
+      NOTIFY_STATISTICS_SOURCE: empty
 
   db:
     environment:

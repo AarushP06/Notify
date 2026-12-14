@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 import com.notify.security.Role;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -13,6 +14,40 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class StatisticsSourceTests {
+    @Test
+    void workloadCountsAreStableByEmployeeAndEmptySourceIsZero() {
+        var id = UUID.fromString("00000000-0000-0000-0000-000000000011");
+        var anotherId = UUID.fromString("00000000-0000-0000-0000-000000000012");
+        contextRunner.run(context -> {
+            var source = context.getBean(StatisticsRepository.class);
+            var metrics = source.workloadByEmployee(List.of(id, anotherId));
+            assertThat(metrics).containsOnlyKeys(id, anotherId);
+            assertThat(metrics).isEqualTo(source.workloadByEmployee(List.of(id, anotherId)));
+            assertThat(metrics.get(id).openInvestigations()).isBetween(1L, 9L);
+            assertThat(metrics.get(id).transfers()).isBetween(0L, 2L);
+            assertThat(metrics.get(id).avgDays()).isBetween(3.0, 5.9);
+            assertThat(source.workloadTotals()).isEqualTo(new StatisticsRepository.WorkloadTotals(
+                    2, 3, 3, 8, 6, List.of(
+                    new StatisticsRepository.TransferStatusCount(
+                            StatisticsRepository.TransferStatus.WAITING_FOR_APPROVAL, 2),
+                    new StatisticsRepository.TransferStatusCount(
+                            StatisticsRepository.TransferStatus.SENT_TO_POLICY_ADMINISTRATION, 14),
+                    new StatisticsRepository.TransferStatusCount(
+                            StatisticsRepository.TransferStatus.REJECTED, 1),
+                    new StatisticsRepository.TransferStatusCount(
+                            StatisticsRepository.TransferStatus.RECALLED, 1))));
+            assertThat(source.sample()).isTrue();
+        });
+        contextRunner.withPropertyValues("notify.statistics.source=empty").run(context -> {
+            var source = context.getBean(StatisticsRepository.class);
+            assertThat(source.workloadByEmployee(List.of(id, anotherId))).containsOnlyKeys(id, anotherId)
+                    .containsValue(new StatisticsRepository.EmployeeMetrics(0, 0, 0));
+            assertThat(source.workloadTotals()).isEqualTo(new StatisticsRepository.WorkloadTotals(
+                    0, 0, 0, 0, 0, List.of()));
+            assertThat(source.sample()).isFalse();
+        });
+    }
+
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withUserConfiguration(StatisticsSourceConfiguration.class,
                     StatisticsTimeConfiguration.class);

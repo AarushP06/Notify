@@ -83,3 +83,18 @@ notify:
       client-secret: ${AUTH0_MGMT_CLIENT_SECRET:}
       # true only for local development: without credentials, staff logins are simulated.
       offline: ${AUTH0_MGMT_OFFLINE:false}
+    # NTF-57: optional confidential application for Notify's sign-in page. With both values (and
+    # "Trust Token Endpoint IP Header" on in Auth0), Auth0 sees each person's real IP address.
+    # The secret comes from the environment only.
+    sign-in:
+      client-id: ${AUTH0_SIGNIN_CLIENT_ID:}
+      client-secret: ${AUTH0_SIGNIN_CLIENT_SECRET:}
+  # NTF-57: wrong passwords allowed on POST /api/auth/sign-in per window, counted before Auth0 answers.
+  # per-email-failures applies only without the confidential application (Auth0 sees the server's IP):
+  # keep it below Auth0's brute-force threshold (10) so Auth0 never blocks an account everywhere.
+  sign-in:
+    limit:
+      window: 15m
+      per-email-per-ip-failures: 5
+      per-ip-failures: 20
+      per-email-failures: 5
