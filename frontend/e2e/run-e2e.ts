@@ -45,11 +45,6 @@ while ([httpPort, origin.port || '443'].includes(managerPort) && !process.env.E2
   managerPort = await availablePort()
 }
 if ([httpPort, origin.port || '443'].includes(managerPort)) throw new Error('Manager port must differ from the support ports')
-let employeePort = process.env.E2E_EMPLOYEE_PORT ?? await availablePort()
-while ([httpPort, origin.port || '443', managerPort].includes(employeePort) && !process.env.E2E_EMPLOYEE_PORT) {
-  employeePort = await availablePort()
-}
-if ([httpPort, origin.port || '443', managerPort].includes(employeePort)) throw new Error('Employee port must differ from other test ports')
 const allocated = [httpPort, origin.port || '443', managerPort]
 async function distinctPort(configured?: string) {
   if (configured) {
@@ -85,8 +80,6 @@ const env = {
   E2E_EMPLOYEE_ORIGIN: `https://localhost:${employeePort}`,
   E2E_MANAGER_PORT: managerPort,
   E2E_MANAGER_ORIGIN: `http://localhost:${managerPort}`,
-  E2E_EMPLOYEE_PORT: employeePort,
-  E2E_EMPLOYEE_ORIGIN: `http://localhost:${employeePort}`,
   E2E_EMPTY_MANAGER_PORT: emptyManagerPort,
   E2E_EMPTY_MANAGER_ORIGIN: `http://localhost:${emptyManagerPort}`,
 }

@@ -85,9 +85,8 @@ function Sidebar({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
       <nav className="sidebar-nav" aria-label="Main navigation">
         <div className="nav-group">
           <div className="nav-heading">WORK</div>
-          <NavigationItem label="Home" to="/" icon={user.role === 'MANAGER' ? homeManagerIcon : homeEmployeeIcon} />
-          <NavigationItem label="Search records" to="/search" icon={searchIcon} />
           <NavigationItem label="Home" to="/" activeOnWorkload icon={user.role === 'MANAGER' ? homeManagerIcon : homeEmployeeIcon} />
+          <NavigationItem label="Search records" to="/search" icon={searchIcon} />
           <NavigationItem label="Investigations" to="/investigations" icon={investigationsIcon} />
           <NavigationItem label="Reports" to="/reports" icon={reportsIcon} />
         </div>
