@@ -6,13 +6,25 @@ import NoticeSearchPage from './NoticeSearchPage'
 import PublicShell from './PublicShell'
 import SignInPage from './SignInPage'
 import StatisticsPage from './StatisticsPage'
+import TeamWorkloadPage from './TeamWorkloadPage'
 import TransferDestinationPage from './TransferDestinationPage'
 import SupportTicketPage from './SupportTicketPage'
 import { useCurrentUser } from './auth'
 import type { GetAccessToken, User } from './auth'
+import './HomePage.css'
 
 function PlaceholderPage({ title }: { title: string }) {
   return <div className="page-stack"><h1>{title}</h1><div className="content-card"><p>Coming soon</p></div></div>
+}
+
+function HomePage({ user }: { user: User }) {
+  return <div className="page-stack home-page">
+    <header className="home-page-header">
+      <h1>{user.role === 'MANAGER' ? `Welcome back, ${user.name.trim().split(/\s+/)[0]}` : 'Home'}</h1>
+      {user.role === 'MANAGER' && <NavLink className="home-workload-link" to="/workload">Team workload</NavLink>}
+    </header>
+    <div className="content-card"><p>Coming soon</p></div>
+  </div>
 }
 
 function MessagePage({ title, message }: { title: string; message: string }) {
@@ -50,8 +62,8 @@ function TransfersPage() {
   )
 }
 
-function ManagerOnly({ user }: { user: User }) {
-  return user.role === 'MANAGER' ? <Outlet /> : <Navigate to="/access-denied" replace />
+function ManagerOnly({ user, redirectTo = '/access-denied' }: { user: User; redirectTo?: string }) {
+  return user.role === 'MANAGER' ? <Outlet /> : <Navigate to={redirectTo} replace />
 }
 
 function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: ClientAuth }) {
@@ -93,13 +105,16 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
       {/* NTF-21: staff are already signed in. */}
       <Route path="sign-in" element={<Navigate to="/" replace />} />
       <Route element={<AppShell user={user} onSignOut={clientAuth ? () => clientAuth.signOut('/sign-in') : undefined} />}>
-        <Route index element={<PlaceholderPage title="Home" />} />
+        <Route index element={<HomePage user={user} />} />
         <Route path="investigations" element={<PlaceholderPage title="Investigations" />} />
         {/* NTF-44: employees search the same collected notices to start an investigation. */}
         <Route path="search" element={<NoticeSearchPage />} />
         <Route path="notices/:id" element={<NoticePage />} />
         <Route path="reports" element={<PlaceholderPage title="Reports" />} />
         <Route path="statistics" element={<StatisticsPage user={user} getAccessToken={clientAuth?.getAccessToken} />} />
+        <Route element={<ManagerOnly user={user} redirectTo="/statistics" />}>
+          <Route path="workload" element={<TeamWorkloadPage getAccessToken={clientAuth?.getAccessToken} />} />
+        </Route>
         <Route path="support" element={<PlaceholderPage title="Support" />} />
         <Route path="support/new" element={<Navigate to="/access-denied" replace />} />
         <Route element={<ManagerOnly user={user} />}>

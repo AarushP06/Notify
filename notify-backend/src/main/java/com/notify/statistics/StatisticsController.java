@@ -1,7 +1,11 @@
 package com.notify.statistics;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
+import com.notify.account.UserAccountRepository;
 import com.notify.security.Role;
 import org.springframework.security.core.Authentication;
 import org.springframework.http.CacheControl;
@@ -12,15 +16,59 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/statistics")
+@RequestMapping("/api")
 public class StatisticsController {
     private final StatisticsRepository repository;
+    private final UserAccountRepository accounts;
+    private final Clock clock;
 
-    public StatisticsController(StatisticsRepository repository) {
+    public StatisticsController(StatisticsRepository repository, UserAccountRepository accounts, Clock clock) {
         this.repository = repository;
+        this.accounts = accounts;
+        this.clock = clock;
     }
 
-    @GetMapping("/overview")
+    @GetMapping("/workload")
+    public ResponseEntity<WorkloadResponse> workload(@RequestParam(required = false) String sort) {
+        String selected = sort == null ? "openDesc" : sort;
+        if (!selected.equals("openDesc") && !selected.equals("openAsc")) {
+            return ResponseEntity.badRequest().build();
+        }
+        Comparator<EmployeeWorkload> byCount = Comparator.comparingLong(EmployeeWorkload::openInvestigations);
+        if (selected.equals("openDesc")) byCount = byCount.reversed();
+        var employees = accounts.findByRoleAndActiveTrue(Role.EMPLOYEE).stream()
+                .map(account -> new EmployeeWorkload(account.getId(), account.getFullName(),
+                        repository.openInvestigationsByEmployee(account.getId()),
+                        repository.transfersByEmployee(account.getId()),
+                        repository.avgDaysByEmployee(account.getId())))
+                .sorted(byCount
+                        .thenComparing(EmployeeWorkload::fullName, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(EmployeeWorkload::id))
+                .toList();
+        var totals = repository.workloadTotals();
+        long openCases = employees.stream().mapToLong(EmployeeWorkload::openInvestigations).sum()
+                + totals.unassigned();
+        boolean sample = repository.sample();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new WorkloadResponse(employees, openCases,
+                        new WorkloadSummary(openCases, totals.pendingTransfers(), totals.unassigned(),
+                                totals.olderThan7Days(), totals.closedThisWeek(), totals.closedLastWeek()),
+                        totals.transfersByStatus(), sample,
+                        sample ? LocalDate.now(clock) : null));
+    }
+
+    public record EmployeeWorkload(UUID id, String fullName, long openInvestigations,
+                                   long transfers, double avgDays) { }
+
+    public record WorkloadSummary(long openCases, long pendingTransfers, long unassigned,
+                                  long olderThan7Days, long closedThisWeek, long closedLastWeek) { }
+
+    public record WorkloadResponse(List<EmployeeWorkload> employees, long totalOpen,
+                                   WorkloadSummary summary,
+                                   List<StatisticsRepository.TransferStatusCount> transfersByStatus,
+                                   boolean sample, LocalDate lastUpdated) { }
+
+    @GetMapping("/statistics/overview")
     public ResponseEntity<OverviewResponse> overview(@RequestParam(required = false) String period,
                                                      Authentication authentication) {
         Period selected;

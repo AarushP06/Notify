@@ -15,6 +15,10 @@ function mockApi(role: 'EMPLOYEE' | 'MANAGER' | 'CLIENT') {
     if (url === '/api/me') return Promise.resolve(response(200, { name: names[role], role }))
     if (url === '/api/status') return Promise.resolve(response(200, { application: 'UP', database: 'UP' }))
     if (url === '/api/accounts' && role === 'MANAGER') return Promise.resolve(response(200, []))
+    if (url === '/api/workload?sort=openDesc' && role === 'MANAGER')
+      return Promise.resolve(response(200, { employees: [], totalOpen: 0,
+        summary: { openCases: 0, pendingTransfers: 0, unassigned: 0, olderThan7Days: 0,
+          closedThisWeek: 0, closedLastWeek: 0 }, transfersByStatus: [], sample: false, lastUpdated: null }))
     return Promise.reject(new Error('Unexpected request'))
   })
   vi.stubGlobal('fetch', fetch)
@@ -28,6 +32,39 @@ function mockGuestApi() {
 beforeEach(() => window.history.replaceState({}, '', '/'))
 
 describe('NTF-11 app shell', () => {
+  it('sends an employee from workload to statistics', async () => {
+    window.history.replaceState({}, '', '/workload')
+    const fetch = mockApi('EMPLOYEE')
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'My statistics' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/statistics')
+    expect(fetch).not.toHaveBeenCalledWith('/api/workload?sort=openDesc', expect.anything())
+  })
+
+  it('opens the manager workload route with the correct shell title', async () => {
+    window.history.replaceState({}, '', '/workload')
+    mockApi('MANAGER')
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Team workload' })).toBeInTheDocument()
+    expect(screen.getByText('Home / Team workload')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveClass('active')
+    expect(screen.getByRole('link', { name: 'Statistics' })).not.toHaveClass('active')
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/')
+  })
+
+  it('shows the workload button on manager Home only', async () => {
+    mockApi('MANAGER')
+    const managerView = render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Welcome back, Luc' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Team workload' })).toHaveAttribute('href', '/workload')
+    managerView.unmount()
+
+    mockApi('EMPLOYEE')
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Team workload' })).not.toBeInTheDocument()
+  })
+
   it('shows a guest the public site and Staff sign in', async () => {
     mockGuestApi()
     render(<App />)
@@ -318,7 +355,9 @@ describe('NTF-21 staff sign-in', () => {
     const fetch = mockApi(role)
     render(<App clientAuth={staffAuth('staff-token')} />)
 
-    expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', {
+      name: role === 'MANAGER' ? 'Welcome back, Luc' : 'Home', level: 1,
+    })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/')
     expect(screen.getByText(name)).toBeInTheDocument()
     expect(screen.getByText(label)).toBeInTheDocument()

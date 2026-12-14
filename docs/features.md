@@ -74,6 +74,17 @@ destination** (`/transfers/destination`): a team, a delivery method and an addre
 To try it locally as a manager, run the backend with the `dev` profile and
 `NOTIFY_DEV_USER_ROLE=MANAGER` (see `application-dev.yaml`).
 
+### Team workload (NTF-29)
+
+Managers can open **Home > Team workload** to compare open investigations by active
+employee account. The counts are stable sample values in the `mock` statistics source and zero
+in the `empty` source until investigation records exist. Sorting works in either direction.
+Employees opening `/workload` return to `/statistics`.
+
+For a local Compose session, set `SPRING_PROFILES_ACTIVE=dev` and
+`NOTIFY_DEV_USER_ROLE=MANAGER` (or `EMPLOYEE`) before `docker compose up`. Create employee
+accounts on the Accounts page to populate the workload list on a fresh database.
+
 ### Browser (E2E) tests for NTF-4 and NTF-24
 
 `client-registration.spec.ts` and `transfer-destination.spec.ts` run in the same isolated
