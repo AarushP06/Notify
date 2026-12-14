@@ -242,7 +242,7 @@ describe('NTF-11 app shell', () => {
   })
 })
 
-describe('NTF-4 client sign-in with Auth0', () => {
+describe('NTF-4 client sign-in', () => {
   function clientAuth(token?: string) {
     return {
       getAccessToken: token ? vi.fn().mockResolvedValue(token) : undefined,
@@ -257,12 +257,15 @@ describe('NTF-4 client sign-in with Auth0', () => {
     render(<App clientAuth={auth} />)
 
     expect(await screen.findByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/register')
-    fireEvent.click(screen.getByRole('button', { name: 'Client sign in' }))
-    expect(auth.signIn).toHaveBeenCalled()
     expect(screen.getByRole('link', { name: 'Staff sign in' })).toBeInTheDocument()
+    // NTF-57: clients sign in on Notify's own sign-in page too.
+    fireEvent.click(screen.getByRole('link', { name: 'Client sign in' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in', level: 2 })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/sign-in')
+    expect(auth.signIn).not.toHaveBeenCalled()
   })
 
-  it('loads a signed-in client with their Auth0 token and lets them sign out', async () => {
+  it('loads a signed-in client with their access token and lets them sign out', async () => {
     const fetch = mockApi('CLIENT')
     const auth = clientAuth('client-token')
     render(<App clientAuth={auth} />)
@@ -276,13 +279,13 @@ describe('NTF-4 client sign-in with Auth0', () => {
     expect(auth.signOut).toHaveBeenCalled()
   })
 
-  it('treats an expired Auth0 session as a visitor', async () => {
+  it('treats an expired session as a visitor', async () => {
     const fetch = vi.fn().mockResolvedValue(response(401))
     vi.stubGlobal('fetch', fetch)
-    const auth = { ...clientAuth(), getAccessToken: vi.fn().mockRejectedValue(new Error('login_required')) }
+    const auth = { ...clientAuth(), getAccessToken: vi.fn().mockResolvedValue(undefined) }
     render(<App clientAuth={auth} />)
 
-    expect(await screen.findByRole('button', { name: 'Client sign in' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Client sign in' })).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith('/api/me', expect.not.objectContaining({ headers: expect.anything() }))
   })
 
@@ -294,13 +297,19 @@ describe('NTF-4 client sign-in with Auth0', () => {
   })
 })
 
-function staffAuth(token?: string, signInError: string | null = null) {
+function staffAuth(token?: string, signInResult: string | null = null) {
   return {
     getAccessToken: token ? vi.fn().mockResolvedValue(token) : undefined,
-    signIn: vi.fn(),
+    signIn: vi.fn().mockResolvedValue(signInResult),
     signOut: vi.fn(),
-    signInError,
   }
+}
+
+const generatedPassword = `Aa1${crypto.randomUUID()}`
+
+async function fillInSignIn(email: string) {
+  fireEvent.change(await screen.findByLabelText('Email'), { target: { value: email } })
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: generatedPassword } })
 }
 
 describe('NTF-21 staff sign-in', () => {
@@ -317,27 +326,28 @@ describe('NTF-21 staff sign-in', () => {
     expect(screen.getByRole('link', { name: /search public obituary notices/i })).toHaveAttribute('href', '/')
   })
 
-  it('starts Auth0 sign-in with the email', async () => {
+  it('signs in with the email and password typed on Notify', async () => {
     window.history.replaceState({}, '', '/sign-in')
     mockGuestApi()
     const auth = staffAuth()
     render(<App clientAuth={auth} />)
 
-    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: ' marie.dubois@sunlife.com ' } })
+    await fillInSignIn(' marie.dubois@sunlife.com ')
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(auth.signIn).toHaveBeenCalledExactlyOnceWith('marie.dubois@sunlife.com')
+    expect(auth.signIn).toHaveBeenCalledExactlyOnceWith('marie.dubois@sunlife.com', generatedPassword)
   })
 
-  it('shows an unsuccessful Auth0 sign-in on the sign-in page without a session', async () => {
+  it('shows an unsuccessful sign-in on the sign-in page without a session', async () => {
+    window.history.replaceState({}, '', '/sign-in')
     const fetch = vi.fn().mockResolvedValue(response(401))
     vi.stubGlobal('fetch', fetch)
-    // Auth0 sends failed sign-ins back to "/" (the redirect URI).
-    window.history.replaceState({}, '', '/?error=access_denied&state=abc')
-    render(<App clientAuth={staffAuth(undefined, 'Sign-in was cancelled or access was denied.')} />)
+    render(<App clientAuth={staffAuth(undefined, 'The email or password is incorrect.')} />)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in was cancelled or access was denied.')
+    await fillInSignIn('marie.dubois@sunlife.com')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The email or password is incorrect.')
     expect(window.location.pathname).toBe('/sign-in')
-    expect(window.location.search).toBe('')
     expect(fetch).toHaveBeenCalledWith('/api/me', expect.not.objectContaining({ headers: expect.anything() }))
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
 
@@ -409,7 +419,7 @@ describe('NTF-16 sign-out', () => {
 
   it.each(['/', '/investigations', '/reports', '/statistics', '/support', '/accounts', '/transfers'])(
     'does not open the protected page %s once the session has ended', async (path) => {
-      // After sign-out Auth0 has no session, so there is no token and the API answers 401.
+      // After sign-out there is no token, so the API answers 401.
       window.history.replaceState({}, '', path)
       const fetch = vi.fn().mockResolvedValue(response(401))
       vi.stubGlobal('fetch', fetch)
@@ -427,9 +437,9 @@ describe('NTF-16 sign-out', () => {
     const auth = staffAuth()
     render(<App clientAuth={auth} />)
 
-    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'marie.dubois@sunlife.com' } })
+    await fillInSignIn('marie.dubois@sunlife.com')
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(auth.signIn).toHaveBeenCalledWith('marie.dubois@sunlife.com')
+    expect(auth.signIn).toHaveBeenCalledWith('marie.dubois@sunlife.com', generatedPassword)
   })
 })
 

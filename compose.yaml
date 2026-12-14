@@ -57,6 +57,8 @@ services:
       NOTIFY_TIMEZONE: ${NOTIFY_TIMEZONE:-America/Toronto}
       AUTH0_MGMT_CLIENT_ID: ${AUTH0_MGMT_CLIENT_ID:-}
       AUTH0_MGMT_CLIENT_SECRET: ${AUTH0_MGMT_CLIENT_SECRET:-}
+      AUTH0_SIGNIN_CLIENT_ID: ${AUTH0_SIGNIN_CLIENT_ID:-}
+      AUTH0_SIGNIN_CLIENT_SECRET: ${AUTH0_SIGNIN_CLIENT_SECRET:-}
     depends_on:
       db:
         condition: service_healthy

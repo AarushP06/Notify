@@ -46,6 +46,8 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/status", "/api/public/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/clients/register").permitAll()
+                        // NTF-57: Notify's own sign-in page sends the credentials here.
+                        .requestMatchers(HttpMethod.POST, "/api/auth/sign-in").permitAll()
                         .requestMatchers("/api/clients/me", "/api/clients/me/**").hasRole(Role.CLIENT.name())
                         .requestMatchers(HttpMethod.POST, "/api/support-tickets").hasRole(Role.CLIENT.name())
                         .requestMatchers(HttpMethod.GET, "/api/support-tickets").hasRole(Role.MANAGER.name())
