@@ -1,9 +1,9 @@
-import { useAuth0 } from '@auth0/auth0-react'
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import arrowLeft from './assets/figma/arrow-left.svg'
 import bell from './assets/figma/bell.svg'
 import check from './assets/figma/check.svg'
+import { rememberSignInEmail } from './session'
 import './RegisterPage.css'
 
 type Field = 'firstName' | 'lastName' | 'email' | 'password' | 'phoneNumber'
@@ -33,13 +33,13 @@ function readFieldErrors(value: unknown): FieldErrors {
 }
 
 type RegisterPageProps = {
-  /** Opens Auth0 sign-in, pre-filled with the email when given. Absent when Auth0 is not configured. */
+  /** Opens the sign-in page, with the email filled in when given. Absent when Auth0 is not configured. */
   signIn?: (email?: string) => void
 }
 
 /**
  * NTF-4: "Create your client account". Layout follows the Figma "Start / Login – client" screen.
- * The backend creates the Auth0 login and the Notify client account; the visitor then signs in.
+ * The backend creates the Auth0 login and the Notify client account; the visitor then signs in on Notify's sign-in page.
  */
 export default function RegisterPage({ signIn }: RegisterPageProps) {
   const idPrefix = useId()
@@ -182,16 +182,14 @@ export default function RegisterPage({ signIn }: RegisterPageProps) {
   )
 }
 
-/** The register page with "Sign in" going to Auth0, pre-filled with the new account's email. */
-export function RegisterPageWithAuth0() {
-  const { loginWithRedirect } = useAuth0()
+/** NTF-57: the register page with "Sign in" going to Notify's sign-in page, with the new account's email filled in. */
+export function RegisterPageWithSignIn() {
   return (
     <RegisterPage
-      // After registering, always show the login screen: otherwise Auth0 reuses any session
-      // already open in this browser (e.g. another account) instead of the new one.
-      signIn={(email) => void loginWithRedirect({
-        authorizationParams: email ? { login_hint: email, prompt: 'login' } : undefined,
-      })}
+      signIn={(email) => {
+        if (email) rememberSignInEmail(email)
+        window.location.assign('/sign-in')
+      }}
     />
   )
 }

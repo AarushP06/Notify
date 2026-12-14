@@ -10,7 +10,7 @@ and an optional phone number. `POST /api/clients/register` (public) validates th
 details, creates the login in Auth0 through the database connection's sign-up
 endpoint (`/dbconnections/signup`, no secret needed), then saves the client account
 in PostgreSQL linked to the Auth0 user ID (`auth0|...`). The visitor then signs in
-on Auth0's login page with the email pre-filled. Signing in loads the account from
+on Notify's sign-in page with the email filled in (NTF-57). Signing in loads the account from
 `GET /api/clients/me` (404 means signed in but not a registered client).
 
 Missing or invalid details return HTTP 400 with a `fieldErrors` object, which the
@@ -69,19 +69,39 @@ For the Vite dev server, put `VITE_AUTH0_DOMAIN`, `VITE_AUTH0_CLIENT_ID` and
 Until Auth0 is configured, requests carrying a token fail with HTTP 500 because
 the placeholder issuer cannot be reached; requests without a token get 401.
 
-## Staff sign-in and sign-out with Auth0 (NTF-21, NTF-16)
+## Sign-in and sign-out (NTF-21, NTF-16, NTF-57)
 
-**Sign in** (`/sign-in`, the Figma "Start / Sign in" frame, opened from **Staff sign in**):
-the person enters their email and presses **Sign in**, which opens Auth0 Universal Login
-with the email pre-filled (`login_hint`). The password is typed only on Auth0's page;
-Notify never sees or stores it. Auth0 returns to the app with an authorization code
-(PKCE), the Auth0 SDK exchanges it for tokens, and `GET /api/me` returns the name and
-role. Employees and managers land on their Home page, clients on the public obituaries.
-Refresh tokens kept in `localStorage` keep the session across reloads.
+**Sign in** (`/sign-in`, the Figma "Start / Sign in" frame, opened from **Staff sign in**
+or **Client sign in**): the person types their email and password on Notify's own page.
+NTF-57 removed the redirect to Auth0 Universal Login, so the browser never shows an Auth0
+page. The page sends the credentials to `POST /api/auth/sign-in` (public), and the backend
+asks Auth0 for a token with the password-realm grant
+(`http://auth0.com/oauth/grant-type/password-realm`, realm
+`Username-Password-Authentication`). Auth0 still checks the password, runs the post-login
+Action and returns the same access token with the same roles claim as before. The browser
+keeps that access token in `localStorage` until it expires, and sends it as
+`Authorization: Bearer` like before; `GET /api/me` returns the name and role. Employees
+and managers land on their Home page, clients on the public obituaries. When the token
+expires, the app returns to `/sign-in`.
 
-If Auth0 does not sign the person in (cancelled, access denied, blocked user, expired
-sign-in), Auth0 returns an `error` to the app; no tokens are stored and the sign-in page
-shows a short message. Wrong passwords are handled on Auth0's own page.
+If the sign-in fails, the person stays on the sign-in page with a short message and the
+password field is cleared: "The email or password is incorrect." (never which one), a
+blocked account, too many attempts, or sign-in unavailable. Auth0's error codes are
+never shown.
+
+**Auth0 setup for NTF-57:** in the SPA application (`AUTH0_CLIENT_ID`), open Settings >
+Advanced Settings > Grant Types and turn on **Password**, then save. Without it the API
+answers 503 and logs `error unauthorized_client`. The backend needs `AUTH0_DOMAIN`,
+`AUTH0_CLIENT_ID` and `AUTH0_AUDIENCE` (Compose already passes them).
+
+**Security trade-offs of embedded sign-in:** the password now passes through Notify's
+backend for one request, so it must only be sent over HTTPS (Caddy in Compose). It is
+never stored, logged, or included in error messages (`SignInRequest.toString()` hides it,
+and only Auth0's error code is logged). Auth0's brute-force protection now sees every
+attempt as coming from the Notify server's IP address, so too many failed attempts for
+one user block that user from every location until it is unblocked in Auth0. Auth0 also
+recommends the hosted login page over the password grant; NTF-57 chose a seamless page
+instead. NTF-18 (limit repeated failed sign-ins) should add Notify's own limit per client IP.
 
 Staff roles come from the Auth0 user's `app_metadata.roles`, which Manage User Accounts
 (NTF-3) sets, with Auth0 RBAC as a fallback (roles `EMPLOYEE` and `MANAGER` under User
@@ -90,17 +110,18 @@ Management > Roles, assigned to staff users). Deploy the post-login Action in
 user is a CLIENT.
 
 **Sign out** (the icon at the end of the staff sidebar's user panel; **Sign out** in the
-public header for clients) calls Auth0's logout: the SDK deletes the cached tokens and
-Auth0 ends its session, then returns staff to `/sign-in` and clients to `/`. Afterwards
+public header for clients) deletes the stored access token and reloads Notify: staff go
+to `/sign-in` and clients to `/`, never to an Auth0 page. The password grant opens no
+Auth0 browser session, so there is nothing to end on Auth0's side. Afterwards
 protected pages show the public site (no token, `/api/me` answers 401), the API rejects
 calls without a valid token (401/403), and pages restored by the Back button are
 reloaded so they check the session again.
 
 ## Authentication cookies and HTTPS trust boundary
 
-NTF-4 uses the Auth0 React SDK, JWT bearer headers and a **stateless API**.
-There is currently **no application-managed authentication session cookie**.
-The existing SDK token-cache choice is unchanged. Auth0's own cookies are on the
+Sign-in (NTF-57) returns an Auth0 access token that the frontend keeps in
+`localStorage` and sends as a JWT bearer header to a **stateless API**.
+There is currently **no application-managed authentication session cookie**. Auth0's own cookies are on the
 tenant domain and are controlled by Auth0, not by the servlet configuration.
 NTF-7 must not create a dummy login cookie to claim Scenario 2 passes.
 
