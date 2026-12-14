@@ -202,3 +202,120 @@ city and newspaper, and **View notice** opens the full notice (`/notices/:id`, F
   backend with the `dev` profile loads ten fictional sample notices into an empty table
   (try searching `Tremblay`, `Gagnon` or `Zzyx`). Sample data is never loaded without `dev`.
 - Not in the NTF-44 MVP: the Figma filter sidebar, sort menu and pagination.
+
+## Generate a search report (NTF-37 / US-03.5)
+
+Employees and managers open **Reports** (`/reports`), choose both calendar dates,
+and select **Generate report**. The generated report keeps its own date heading
+when the form dates change. It lists sources searched, returned notices, and
+recorded match reviews when that integration is available. Generation is read-only.
+No PDF/CSV export, report storage, scheduling, or email delivery is included.
+
+`GET /api/reports/search?startDate=2026-12-11&endDate=2026-12-14`
+requires the existing Auth0 EMPLOYEE or MANAGER role. CLIENT receives 403;
+unauthenticated callers receive 401. Both roles see **only their own** recorded
+searches, identified by the authenticated subject, never a supplied employee ID.
+The response is not cached and includes `startDate`, `endDate`, `timezone`,
+`hasSearches`, `searches`, `sourcesSearched`, `noticesFound`, `reviewsAvailable`,
+and `matchesReviewed`. Invalid/missing dates return 400; an excessive result set
+returns 422; database failures return a sanitized 503 ProblemDetail. Empty periods
+return 200 with empty lists and `hasSearches: false`.
+
+### Data and date semantics (MVP decisions for Product Owner review)
+
+Milestone 2 sections 4.2/4.5, use-case/domain/API diagrams, the approved report
+Figma frame and role/data-access matrix are not present in this checkout. No report
+design link is supplied. Existing staff Reports navigation and security role rules
+are reused. The account editor stores a `GENERATE_REPORTS` permission, but no API
+currently enforces account permissions; this feature follows existing role-based
+authorization. Confirm report permission and manager/team scope with the Product
+Owner before expanding access. These decisions are not approved Sun Life policy.
+
+- Reporting dates use `notify.timezone` / `NOTIFY_TIMEZONE`, default
+  `America/Toronto`, matching the statistics clock. Start is inclusive at local
+  midnight; end is exclusive at midnight after the selected end date, including
+  the full final day and handling daylight-saving transitions. ISO `yyyy-MM-dd`
+  dates (years 0001-9999) are sent unchanged by the browser. Single-day ranges work.
+- Only successfully executed, authenticated staff NTF-44 notice queries are
+  recorded. Public/client browsing, failed/invalid searches, and opening notices
+  are not employee search history. Refreshing/repeating a successful query is a
+  separate execution. Raw name queries are deliberately not retained.
+- NTF-44 queries the **collected obituary notice index**, not publisher websites.
+  That actual queried index is the searched source, even when zero notices are
+  returned. Newspaper names identify result publishers, not sites searched live.
+  Automatic collector source executions must come from NTF-48 when available;
+  no configured-source list or collection timestamp is treated as search history.
+- `notice_search_execution` records subject, execution time, actual query source
+  and NTF-44's reported total. `notice_search_result` snapshots only the returned
+  notice ID, name, publisher and publication date. The migration is necessary
+  because NTF-44 previously retained no execution/result history. It does not
+  duplicate notice contents, client matching, or review entities. There is no
+  historical backfill: searches before this migration cannot be reconstructed.
+- Sources and notices are listed **per execution**, ordered by execution time/ID
+  and notice ID. A notice returned by two searches appears twice. The occurrence
+  count equals the notice list length. `totalFound` retains NTF-44's bounded match
+  count; only its returned page (up to 50 notices) is snapshotted. This does not
+  claim to list every notice in the database or every match beyond NTF-44's cap.
+- Searches are selected by execution time. The review adapter must return actual
+  recorded reviews for those search IDs and that subject, whose review timestamps
+  also fall within the range. A later review is excluded from an earlier report;
+  extending the range to include both search and review includes it. Distinct
+  review references are listed once, ordered by review time/reference. Never
+  infer reviews from potential matches or page views. A reviewed match does not
+  establish a confirmed death.
+- There is no maximum date span. A technical safeguard rejects reports above 500
+  executions rather than silently truncating them. The ID query is bounded first,
+  then one batch fetch loads result snapshots, avoiding collection pagination and
+  N+1 queries. A repeatable-read, read-only transaction keeps generation consistent.
+- No searches displays **No obituary searches were run during the selected date
+  range.** A recorded zero-result search still lists its searched source, with
+  `hasSearches: true`. An unavailable review integration is explicitly marked
+  incomplete, separately from an available integration returning zero reviews.
+- Only public notice identification fields and synthetic client references are
+  permitted. Full notice contents, addresses, query terms, employee identities,
+  registered client accounts and real Sun Life client data are not returned.
+
+### Dependency status and verification
+
+NTF-44 is integrated and now records staff executions through its existing API.
+NTF-45 exists on an unmerged branch and uses a closed synthetic catalog; it is not
+merged or duplicated here. NTF-46/47 review/evidence and NTF-48 collection contracts
+are absent. The account `activity_log` records account changes only and is not
+misused as search/review history. Implement `SearchReportReviewSource` against the
+agreed NTF-46 relationships and timestamps once available. The default adapter
+returns `reviewsAvailable: false`, never fabricated reviews. Scenario 1 is **blocked
+for full upstream acceptance** until real reviewed-match integration exists.
+
+The application has no localization framework or functional EN/FR switch; this
+page follows the existing English convention. French translation remains dependent
+on the team's shared localization work. No second localization system is added.
+
+Backend: `.\mvnw.cmd -B -ntp verify` from `notify-backend` (Docker required).
+`SearchReportTests` verifies actual PostgreSQL migration, tracking, date filtering,
+privacy, access and empty periods. `SearchReportReviewFixtureTests` uses a clearly
+test-only persisted synthetic review table/adapter to verify the complete DTO
+contract, including unreviewed/out-of-period/unrelated exclusions. It is **fixture
+verification, not completed NTF-46 integration**. Unit tests check validation,
+daylight-saving boundaries, resource limits and review deduplication.
+
+Frontend, from `frontend`: `npm ci`, `npm run lint`, `npm test`,
+`npm run test:coverage`, `npm run build`. Report component tests cover all lists,
+empty/zero-result/unavailable distinctions, validation, authentication headers,
+loading, errors and stale requests.
+
+Browser checks: set `NODE_EXTRA_CA_CERTS` to the mkcert root certificate as described
+in [Testing](testing.md), then run `npm run test:e2e -- search-report.spec.ts`.
+The existing isolated Compose runner builds/starts healthy services automatically,
+uses tmpfs PostgreSQL and synthetic dev authentication, and cleans up without
+touching shared database volumes. Both existing desktop Chromium and Pixel 7
+emulation profiles run persisted-source/notice, empty, invalid-range, client-access
+and real staff-search tracking tests. No report API responses are intercepted.
+Review rendering with populated data is component/contract tested; browser checks
+honestly verify unavailable reviews, so they do not establish complete Scenario 1.
+Optional `E2E_EVIDENCE_DIR` saves actual screenshots outside the repository.
+
+Normal startup remains `docker compose up --build -d --wait`. For synthetic local
+staff development, use `docker compose -f compose.yaml -f compose.dev.yaml up --build
+-d --wait` with `NOTIFY_DEV_USER_ROLE=EMPLOYEE` set in the local environment. Never
+enable the development override on a deployed stack. Generate a staff search at
+`/search` first, then report on its business date at `/reports`.

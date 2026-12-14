@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import type { FormEvent } from 'react'
+import type { GetAccessToken } from './auth'
 import { Link, NavLink, useSearchParams } from 'react-router'
 import { isSearchTooShort, lifeYears, searchNotices, TOO_SHORT_MESSAGE } from './noticeApi'
 import type { NoticeSearchResult, NoticeSummary } from './noticeApi'
@@ -85,7 +86,7 @@ type Loaded = { key: string; result: NoticeSearchResult }
  * its states "No results" (450:817), "Search too short" (450:1067) and "Search unavailable" (450:1317).
  * The filter sidebar, sort and pagination are not part of the NTF-44 MVP.
  */
-export default function NoticeSearchPage() {
+export default function NoticeSearchPage({ getAccessToken }: { getAccessToken?: GetAccessToken }) {
   const [params, setParams] = useSearchParams()
   const name = (params.get('name') ?? '').trim()
   const [attempt, setAttempt] = useState(0)
@@ -98,11 +99,11 @@ export default function NoticeSearchPage() {
   useEffect(() => {
     if (name === '' || isSearchTooShort(name)) return
     const controller = new AbortController()
-    void searchNotices(name, controller.signal).then((result) => {
+    void searchNotices(name, controller.signal, getAccessToken).then((result) => {
       if (!controller.signal.aborted) setLoaded({ key, result })
     })
     return () => controller.abort()
-  }, [name, key])
+  }, [name, key, getAccessToken])
 
   const result = !name || tooShort || loaded?.key !== key ? null : loaded.result
   const loading = name !== '' && !tooShort && result === null

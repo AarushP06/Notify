@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
+import SearchReportPage from './SearchReportPage'
 import AccountsPage from './AccountsPage'
 import AppShell from './AppShell'
 import NoticePage from './NoticePage'
@@ -103,9 +104,9 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         <Route index element={<HomePage user={user} />} />
         <Route path="investigations" element={<PlaceholderPage title="Investigations" />} />
         {/* NTF-44: employees search the same collected notices to start an investigation. */}
-        <Route path="search" element={<NoticeSearchPage />} />
+        <Route path="search" element={<NoticeSearchPage getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="notices/:id" element={<NoticePage />} />
-        <Route path="reports" element={<PlaceholderPage title="Reports" />} />
+        <Route path="reports" element={<SearchReportPage getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="statistics" element={<StatisticsPage user={user} getAccessToken={clientAuth?.getAccessToken} />} />
         <Route element={<ManagerOnly user={user} redirectTo="/statistics" />}>
           <Route path="workload" element={<TeamWorkloadPage getAccessToken={clientAuth?.getAccessToken} />} />

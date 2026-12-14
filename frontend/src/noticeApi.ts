@@ -1,3 +1,5 @@
+import type { GetAccessToken } from './auth'
+
 /** NTF-44: public obituary notice search (GET /api/public/notices). */
 
 export type NoticeSummary = {
@@ -26,22 +28,25 @@ export function isSearchTooShort(name: string) {
   return (name.match(/\p{L}/gu)?.length ?? 0) < MIN_SEARCH_LETTERS
 }
 
-async function getJson(url: string, signal: AbortSignal) {
+async function getJson(url: string, signal: AbortSignal, getAccessToken?: GetAccessToken) {
   const controller = new AbortController()
   const abort = () => controller.abort()
   signal.addEventListener('abort', abort)
   const timeout = window.setTimeout(abort, 8000)
   try {
-    return await fetch(url, { signal: controller.signal, cache: 'no-store', headers: { Accept: 'application/json' } })
+    const token = getAccessToken ? await getAccessToken() : undefined
+    if (signal.aborted) controller.abort()
+    return await fetch(url, { signal: controller.signal, cache: 'no-store',
+      headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
   } finally {
     window.clearTimeout(timeout)
     signal.removeEventListener('abort', abort)
   }
 }
 
-export async function searchNotices(name: string, signal: AbortSignal): Promise<NoticeSearchResult> {
+export async function searchNotices(name: string, signal: AbortSignal, getAccessToken?: GetAccessToken): Promise<NoticeSearchResult> {
   try {
-    const response = await getJson(`/api/public/notices?name=${encodeURIComponent(name)}`, signal)
+    const response = await getJson(`/api/public/notices?name=${encodeURIComponent(name)}`, signal, getAccessToken)
     if (response.status === 400) {
       const problem: unknown = await response.json().catch(() => null)
       const detail = typeof problem === 'object' && problem !== null ? (problem as Record<string, unknown>).detail : null

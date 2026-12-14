@@ -1,0 +1,18 @@
+.search-report-page { max-width: 1120px; }
+.search-report-page header p { color: var(--muted); }
+.report-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 20px; }
+.report-filters > div { display: flex; flex-direction: column; gap: 8px; }
+.report-filters label { font-weight: 600; font-size: 14px; }
+.report-filters input { border: 1px solid var(--border); border-radius: 6px; padding: 10px; font: inherit; color: var(--text); background: var(--card); }
+.report-filters input:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.report-filters input[aria-invalid=true] { border-color: var(--error); }
+.report-filters > p { flex-basis: 100%; margin: 0; color: var(--error); }
+.report-results { display: grid; gap: 20px; overflow-wrap: anywhere; }
+.report-results h2 { margin-top: 0; font-size: 20px; }
+.report-results ul { list-style: none; margin: 0; padding: 0; }
+.report-results li { padding: 14px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.report-detail { display: block; color: var(--muted); margin-top: 6px; }
+@media (max-width: 600px) {
+  .report-filters { flex-direction: column; align-items: stretch; }
+  .report-filters input { width: 100%; min-width: 0; }
+}
