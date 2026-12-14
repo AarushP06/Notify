@@ -38,7 +38,7 @@ class Auth0SignInGatewayTests {
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         auth0 = MockRestServiceServer.bindTo(builder).build();
-        gateway = new Auth0SignInGateway(builder, "tenant.ca.auth0.com", "spa-client-id", "",
+        gateway = new Auth0SignInGateway(builder, "https://tenant.ca.auth0.com", "spa-client-id", "",
                 "https://api.notify.local", "Username-Password-Authentication");
     }
 
@@ -68,7 +68,7 @@ class Auth0SignInGatewayTests {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         String secret = java.util.UUID.randomUUID().toString();
-        var confidential = new Auth0SignInGateway(builder, "tenant.ca.auth0.com", "web-client-id", secret,
+        var confidential = new Auth0SignInGateway(builder, "https://tenant.ca.auth0.com", "web-client-id", secret,
                 "https://api.notify.local", "Username-Password-Authentication");
         server.expect(requestTo(TOKEN_URL))
                 .andExpect(header("auth0-forwarded-for", CLIENT_IP))

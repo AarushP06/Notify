@@ -54,8 +54,10 @@ public class Auth0SignInGateway {
                               @Value("${notify.auth0.sign-in.client-id:}") String confidentialClientId,
                               @Value("${notify.auth0.sign-in.client-secret:}") String confidentialClientSecret,
                               @Value("${spring.security.oauth2.resourceserver.jwt.audiences:}") String audience,
-                              @Value("${notify.auth0.connection:Username-Password-Authentication}") String connection) {
-        this(RestClient.builder().requestFactory(timeouts()), domain,
+                              @Value("${notify.auth0.connection:Username-Password-Authentication}") String connection,
+                              @Value("${notify.auth0.sign-in.base-url:}") String baseUrl) {
+        this(RestClient.builder().requestFactory(timeouts()),
+                baseUrl.isBlank() && !domain.isBlank() ? "https://" + domain : baseUrl,
                 confidentialClientId.isBlank() || confidentialClientSecret.isBlank() ? spaClientId : confidentialClientId,
                 confidentialClientId.isBlank() ? "" : confidentialClientSecret, audience, connection);
     }
@@ -67,10 +69,13 @@ public class Auth0SignInGateway {
         return requestFactory;
     }
 
-    /** Tests pass a builder bound to a mock server. An empty {@code clientSecret} means the public SPA client. */
-    Auth0SignInGateway(RestClient.Builder restClientBuilder, String domain, String clientId, String clientSecret,
+    /**
+     * Tests pass a builder bound to a mock server. {@code baseUrl} is Auth0's address (https://{domain}), empty when
+     * Auth0 is not configured. An empty {@code clientSecret} means the public SPA client.
+     */
+    Auth0SignInGateway(RestClient.Builder restClientBuilder, String baseUrl, String clientId, String clientSecret,
                        String audience, String connection) {
-        this.restClient = domain.isBlank() ? null : restClientBuilder.baseUrl("https://" + domain).build();
+        this.restClient = baseUrl.isBlank() ? null : restClientBuilder.baseUrl(baseUrl).build();
         this.clientId = clientId;
         this.clientSecret = clientSecret;
         this.audience = audience;

@@ -121,6 +121,25 @@ npm run test:e2e -- client-registration.spec.ts transfer-destination.spec.ts
   the PostgreSQL row, reject an incomplete email in the page and the API, and check that a client
   gets 403 and never sees the form.
 
+### Browser (E2E) tests for NTF-57 sign-in
+
+`sign-in.spec.ts` signs in for real, without the Auth0 tenant:
+
+```powershell
+cd frontend
+npm run test:e2e -- sign-in.spec.ts
+```
+
+- The runner starts `app-signin` (Notify built with sign-in configured, no dev user) and
+  `fake-auth0` (`e2e/fake-auth0.ts`), a stand-in for Auth0's token endpoint that signs real JWTs.
+  The backend reaches it through `AUTH0_SIGNIN_BASE_URL` and checks tokens with its JWK set, so
+  the JWT signature, issuer, audience and roles claim are all checked. The fake accepts any
+  `@e2e.test` address (`manager…` gets MANAGER) with one password generated for each run.
+- The tests sign in on Notify's own page and check that the browser never loads another host,
+  stay signed in after a reload, sign out, show "The email or password is incorrect.", stop
+  repeated wrong passwords with HTTP 429, and save a transfer destination with the signed-in
+  manager's token (the NTF-24 token fix).
+
 ## Submit a support ticket (NTF-42 / US-06.6)
 
 Registered, signed-in clients open **Submit a support ticket** in the client navigation
