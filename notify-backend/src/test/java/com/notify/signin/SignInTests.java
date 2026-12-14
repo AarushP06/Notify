@@ -21,6 +21,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -117,6 +118,60 @@ class SignInTests {
 
         // Another machine is not affected.
         signInFrom("203.0.113.10", "person21@example.test", PASSWORD).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void parallelWrongPasswordsCannotGetPastTheLimitWhileAuth0IsAnswering() throws Exception {
+        // Auth0 takes a moment to answer, so all requests are in flight at the same time.
+        doAnswer(invocation -> {
+            Thread.sleep(300);
+            throw new SignInException(SignInException.Reason.WRONG_CREDENTIALS);
+        }).when(gateway).signIn(any(), any(), any());
+
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(15);
+        try {
+            var results = new java.util.ArrayList<java.util.concurrent.Future<Integer>>();
+            for (int i = 1; i <= 15; i++) {
+                String ip = "198.51.100." + i;
+                results.add(pool.submit(() -> signInFrom(ip, "luc.bergeron@sunlife.com", PASSWORD)
+                        .andReturn().getResponse().getStatus()));
+            }
+            int tooMany = 0;
+            for (var result : results) {
+                if (result.get() == 429) tooMany++;
+            }
+            // Without the person's real IP, at most 5 wrong passwords reach Auth0 (its limit is 10).
+            assertThat(tooMany).isEqualTo(10);
+        } finally {
+            pool.shutdownNow();
+        }
+        verify(gateway, times(5)).signIn(any(), any(), any());
+    }
+
+    @Test
+    void withRealIpsAnAttackerCannotLockTheRealPersonOut() throws Exception {
+        when(gateway.forwardsClientIp()).thenReturn(true);
+        doThrow(new SignInException(SignInException.Reason.WRONG_CREDENTIALS))
+                .when(gateway).signIn(eq("luc.bergeron@sunlife.com"), any(), eq("198.51.100.66"));
+        when(gateway.signIn(eq("luc.bergeron@sunlife.com"), eq(PASSWORD), eq("192.0.2.10")))
+                .thenReturn(new SignInResponse(TOKEN, 600L));
+
+        for (int i = 1; i <= 5; i++) {
+            signInFrom("198.51.100.66", "luc.bergeron@sunlife.com", PASSWORD).andExpect(status().isUnauthorized());
+        }
+        signInFrom("198.51.100.66", "luc.bergeron@sunlife.com", PASSWORD).andExpect(status().isTooManyRequests());
+
+        // The real person, from their own IP address, signs in normally.
+        signInFrom("192.0.2.10", "luc.bergeron@sunlife.com", PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void anOfficeBehindOneIpCanSignInManyPeople() throws Exception {
+        when(gateway.signIn(any(), any(), any())).thenReturn(new SignInResponse(TOKEN, 600L));
+
+        for (int i = 1; i <= 40; i++) {
+            signInFrom("203.0.113.50", "employee" + i + "@sunlife.com", PASSWORD).andExpect(status().isOk());
+        }
     }
 
     @Test

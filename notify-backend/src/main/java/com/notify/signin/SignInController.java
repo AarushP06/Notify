@@ -1,8 +1,5 @@
 package com.notify.signin;
 
-import java.time.Duration;
-import java.util.Optional;
-
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -23,8 +20,10 @@ import org.springframework.web.bind.annotation.RestController;
  * token, so users sign in on Notify's own page. Errors are short, non-technical messages that never
  * say whether the email or the password was wrong, and never include Auth0 error codes.
  *
- * <p>Attempts are limited per IP address and per email ({@link SignInAttemptLimiter}) before they reach
- * Auth0, so this public endpoint cannot be used to lock people out.
+ * <p>Wrong passwords are limited per email and IP address, and per IP address ({@link SignInAttemptLimiter}),
+ * before they reach Auth0, so this public endpoint cannot be used to lock people out. When Auth0 cannot
+ * see the person's real IP (no confidential application), wrong passwords per email are also capped
+ * below Auth0's own brute-force threshold.
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -46,22 +45,28 @@ class SignInController {
         // Behind Caddy (Compose), Spring's forwarded-header handling makes this the person's real IP.
         String clientIp = http.getRemoteAddr();
 
-        Optional<Duration> wait = limiter.tryAttempt(clientIp, email);
-        if (wait.isPresent()) {
-            long seconds = Math.max(1, wait.get().toSeconds());
+        // Counted before Auth0 answers, so parallel requests cannot get past the limits.
+        var decision = limiter.reserve(clientIp, email, !gateway.forwardsClientIp());
+        if (decision instanceof SignInAttemptLimiter.Refused refused) {
+            long seconds = Math.max(1, refused.retryAfter().toSeconds());
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(seconds))
                     .body(problem(HttpStatus.TOO_MANY_REQUESTS, TOO_MANY_ATTEMPTS));
         }
+        var reservation = (SignInAttemptLimiter.Reservation) decision;
 
         SignInResponse token;
         try {
             token = gateway.signIn(email, request.password(), clientIp);
         } catch (SignInException exception) {
-            if (exception.reason() == SignInException.Reason.WRONG_CREDENTIALS) limiter.recordFailure(email);
+            if (exception.reason() == SignInException.Reason.WRONG_CREDENTIALS) reservation.failed();
+            else reservation.release();
+            throw exception;
+        } catch (RuntimeException exception) {
+            reservation.release();
             throw exception;
         }
-        limiter.recordSuccess(email);
+        reservation.succeeded();
         // The token must not be kept by the browser or a proxy cache.
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(token);
     }

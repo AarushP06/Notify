@@ -105,18 +105,27 @@ never stored, logged, or included in error messages (`SignInRequest.toString()` 
 and only Auth0's error code is logged). Auth0 also recommends the hosted login page over
 the password grant; NTF-57 chose a seamless page instead.
 
-**Lock-out protection.** With the public SPA client, Auth0 sees every attempt as coming from
-the Notify server's IP address. So that nobody can use `/api/auth/sign-in` to lock people out,
-Notify limits attempts **before** calling Auth0 (`SignInAttemptLimiter`, settings
-`notify.sign-in.limit.*`):
+**Lock-out protection.** So that nobody can use `/api/auth/sign-in` to lock people out, Notify
+limits wrong passwords **before** calling Auth0 (`SignInAttemptLimiter`, settings
+`notify.sign-in.limit.*`). Each attempt is counted as soon as it starts and given back if it
+was not a wrong password, so requests sent at the same time cannot get past a limit while
+Auth0 is answering. Per 15 minutes:
 
-- at most **5 wrong passwords per email** in 15 minutes. That is below Auth0's brute-force
-  threshold of 10, so Notify never sends the attempt that would make Auth0 block the account.
-  At worst the email is paused in Notify for 15 minutes;
-- at most **20 attempts per IP address** in 15 minutes, so one machine cannot spray passwords
-  and get the server's IP blocked by Auth0 for everyone.
+- at most **5 wrong passwords per email and IP address**. An attacker only pauses their own
+  attempts for that email; the real person, from another address, can still sign in;
+- at most **20 wrong passwords per IP address**, whatever the email, so one machine cannot spray
+  passwords. Successful sign-ins do not count, so an office behind one public IP is not affected;
+- **only without the confidential application below:** at most **5 wrong passwords per email**
+  from all addresses together. Auth0 then sees every attempt as coming from the Notify server, and
+  would block the account everywhere after 10. The cost is that anyone can pause sign-in for an
+  email in Notify for 15 minutes, which is why deployments should use the confidential application.
 
 Refused attempts get HTTP 429 with `Retry-After`. Counts are in memory and reset on restart.
+
+Note that while the **Password** grant is on for the public SPA application, anyone can also call
+Auth0's token endpoint directly with its public client ID, without going through Notify's limits.
+Once the confidential application below is set up, turn the Password grant off on the SPA
+application so only Notify's backend (which holds the secret) can use it.
 
 **Real client IP (recommended for deployment):** create a **Regular Web Application** in Auth0
 (confidential, Token Endpoint Auth Method "Client Secret (Post)"), enable the **Password**
