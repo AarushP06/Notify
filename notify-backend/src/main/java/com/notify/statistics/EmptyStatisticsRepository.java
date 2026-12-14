@@ -1,23 +1,16 @@
 package com.notify.statistics;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import com.notify.security.Role;
 
 class EmptyStatisticsRepository implements StatisticsRepository {
     @Override
-    public long openInvestigationsByEmployee(UUID employeeId) {
-        return 0;
-    }
-
-    @Override
-    public long transfersByEmployee(UUID employeeId) {
-        return 0;
-    }
-
-    @Override
-    public double avgDaysByEmployee(UUID employeeId) {
-        return 0;
+    public Map<UUID, EmployeeMetrics> workloadByEmployee(List<UUID> employeeIds) {
+        return employeeIds.stream().collect(Collectors.toUnmodifiableMap(id -> id,
+                id -> new EmployeeMetrics(0, 0, 0)));
     }
 
     @Override

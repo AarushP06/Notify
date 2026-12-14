@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import com.notify.account.UserAccountRepository;
 import com.notify.security.Role;
@@ -36,11 +37,15 @@ public class StatisticsController {
         }
         Comparator<EmployeeWorkload> byCount = Comparator.comparingLong(EmployeeWorkload::openInvestigations);
         if (selected.equals("openDesc")) byCount = byCount.reversed();
-        var employees = accounts.findByRoleAndActiveTrue(Role.EMPLOYEE).stream()
-                .map(account -> new EmployeeWorkload(account.getId(), account.getFullName(),
-                        repository.openInvestigationsByEmployee(account.getId()),
-                        repository.transfersByEmployee(account.getId()),
-                        repository.avgDaysByEmployee(account.getId())))
+        var activeEmployees = accounts.findByRoleAndActiveTrue(Role.EMPLOYEE);
+        var metricsByEmployee = repository.workloadByEmployee(
+                activeEmployees.stream().map(account -> account.getId()).toList());
+        var employees = activeEmployees.stream()
+                .map(account -> {
+                    var metrics = Objects.requireNonNull(metricsByEmployee.get(account.getId()));
+                    return new EmployeeWorkload(account.getId(), account.getFullName(),
+                            metrics.openInvestigations(), metrics.transfers(), metrics.avgDays());
+                })
                 .sorted(byCount
                         .thenComparing(EmployeeWorkload::fullName, String.CASE_INSENSITIVE_ORDER)
                         .thenComparing(EmployeeWorkload::id))

@@ -4,23 +4,18 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import com.notify.security.Role;
 
 class MockStatisticsRepository implements StatisticsRepository {
     @Override
-    public long openInvestigationsByEmployee(UUID employeeId) {
-        return 1 + Math.floorMod(employeeId.hashCode(), 9);
-    }
-
-    @Override
-    public long transfersByEmployee(UUID employeeId) {
-        return Math.floorMod(employeeId.hashCode() >>> 4, 3);
-    }
-
-    @Override
-    public double avgDaysByEmployee(UUID employeeId) {
-        return 3.0 + Math.floorMod(employeeId.hashCode() >>> 8, 30) / 10.0;
+    public Map<UUID, EmployeeMetrics> workloadByEmployee(List<UUID> employeeIds) {
+        return employeeIds.stream().collect(Collectors.toUnmodifiableMap(id -> id, id ->
+                new EmployeeMetrics(1 + Math.floorMod(id.hashCode(), 9),
+                        Math.floorMod(id.hashCode() >>> 4, 3),
+                        3.0 + Math.floorMod(id.hashCode() >>> 8, 30) / 10.0)));
     }
 
     @Override

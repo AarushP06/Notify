@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import TeamWorkloadPage from './TeamWorkloadPage'
@@ -56,8 +56,8 @@ describe('team workload', () => {
     expect(screen.getByRole('columnheader', { name: /Open/ })).toHaveAttribute('aria-sort', 'ascending')
     expect(within(table).getAllByRole('row').slice(1).map((row) => row.querySelector('td')?.textContent))
       .toEqual(['Ana Silva', 'Ben Lee', 'Unassigned'])
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/workload?sort=openAsc', expect.any(Object)))
     expect(fetch).toHaveBeenCalledWith('/api/workload?sort=openDesc', expect.any(Object))
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('renders empty and error states', async () => {

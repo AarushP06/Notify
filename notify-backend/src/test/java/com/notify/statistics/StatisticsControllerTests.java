@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -20,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -48,11 +50,10 @@ class StatisticsControllerTests {
         var ben = employee("Ben", "00000000-0000-0000-0000-000000000002");
         var zoe = employee("Zoe", "00000000-0000-0000-0000-000000000003");
         when(accounts.findByRoleAndActiveTrue(Role.EMPLOYEE)).thenReturn(List.of(zoe, ben, ana));
-        when(repository.openInvestigationsByEmployee(ana.getId())).thenReturn(3L);
-        when(repository.openInvestigationsByEmployee(ben.getId())).thenReturn(7L);
-        when(repository.openInvestigationsByEmployee(zoe.getId())).thenReturn(7L);
-        when(repository.transfersByEmployee(ben.getId())).thenReturn(2L);
-        when(repository.avgDaysByEmployee(ben.getId())).thenReturn(4.6);
+        when(repository.workloadByEmployee(List.of(zoe.getId(), ben.getId(), ana.getId())))
+                .thenReturn(Map.of(ana.getId(), new StatisticsRepository.EmployeeMetrics(3, 0, 0),
+                        ben.getId(), new StatisticsRepository.EmployeeMetrics(7, 2, 4.6),
+                        zoe.getId(), new StatisticsRepository.EmployeeMetrics(7, 0, 0)));
         when(repository.workloadTotals()).thenReturn(new StatisticsRepository.WorkloadTotals(
                 2, 3, 3, 8, 6, List.of(
                 new StatisticsRepository.TransferStatusCount(
@@ -91,6 +92,7 @@ class StatisticsControllerTests {
                 .andExpect(jsonPath("$.employees[0].fullName").value("Ana"))
                 .andExpect(jsonPath("$.employees[1].fullName").value("Ben"))
                 .andExpect(jsonPath("$.employees[2].fullName").value("Zoe"));
+        verify(repository, times(2)).workloadByEmployee(List.of(zoe.getId(), ben.getId(), ana.getId()));
     }
 
     @Test
@@ -108,6 +110,8 @@ class StatisticsControllerTests {
     void emptySourceReturnsZeroCountsWithoutSampleBadge() throws Exception {
         var ana = employee("Ana", "00000000-0000-0000-0000-000000000001");
         when(accounts.findByRoleAndActiveTrue(Role.EMPLOYEE)).thenReturn(List.of(ana));
+        when(repository.workloadByEmployee(List.of(ana.getId()))).thenReturn(
+                Map.of(ana.getId(), new StatisticsRepository.EmployeeMetrics(0, 0, 0)));
         when(repository.workloadTotals()).thenReturn(new StatisticsRepository.WorkloadTotals(
                 0, 0, 0, 0, 0, List.of()));
         mockMvc.perform(get("/api/workload").with(user("Morgan").roles("MANAGER")))

@@ -78,12 +78,15 @@ To try it locally as a manager, run the backend with the `dev` profile and
 
 Managers can open **Home > Team workload** to compare open investigations by active
 employee account. The counts are stable sample values in the `mock` statistics source and zero
-in the `empty` source until investigation records exist. Sorting works in either direction.
+in the `empty` source until investigation records exist. Metrics for all employees come from one
+batch source call; sorting works in either direction without refetching.
 Employees opening `/workload` return to `/statistics`.
 
-For a local Compose session, set `SPRING_PROFILES_ACTIVE=dev` and
-`NOTIFY_DEV_USER_ROLE=MANAGER` (or `EMPLOYEE`) before `docker compose up`. Create employee
-accounts on the Accounts page to populate the workload list on a fresh database.
+For a local-only Compose session, set `NOTIFY_DEV_USER_ROLE=MANAGER` (or `EMPLOYEE`)
+and start with `docker compose -f compose.yaml -f compose.dev.yaml up`. The opt-in
+override enables the `dev` profile; the default `docker compose up` does not accept
+dev sign-in settings from `.env`. Never load `compose.dev.yaml` in a deployed stack.
+Create employee accounts on the Accounts page to populate the workload list on a fresh database.
 
 The Playwright E2E suite uses the isolated Compose runner to seed active employees,
 an inactive employee, and a manager in PostgreSQL. It checks the manager Home link,

@@ -2,17 +2,17 @@ package com.notify.statistics;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import com.notify.security.Role;
 
 public interface StatisticsRepository {
     Counts overview(Period period, Role role);
 
-    long openInvestigationsByEmployee(UUID employeeId);
+    // A real source can fetch all employee metrics in one grouped query.
+    Map<UUID, EmployeeMetrics> workloadByEmployee(List<UUID> employeeIds);
 
-    long transfersByEmployee(UUID employeeId);
-
-    double avgDaysByEmployee(UUID employeeId);
+    record EmployeeMetrics(long openInvestigations, long transfers, double avgDays) { }
 
     WorkloadTotals workloadTotals();
 

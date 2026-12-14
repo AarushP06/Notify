@@ -17,12 +17,15 @@ class StatisticsSourceTests {
     @Test
     void workloadCountsAreStableByEmployeeAndEmptySourceIsZero() {
         var id = UUID.fromString("00000000-0000-0000-0000-000000000011");
+        var anotherId = UUID.fromString("00000000-0000-0000-0000-000000000012");
         contextRunner.run(context -> {
             var source = context.getBean(StatisticsRepository.class);
-            assertThat(source.openInvestigationsByEmployee(id)).isEqualTo(source.openInvestigationsByEmployee(id));
-            assertThat(source.openInvestigationsByEmployee(id)).isBetween(1L, 9L);
-            assertThat(source.transfersByEmployee(id)).isEqualTo(source.transfersByEmployee(id));
-            assertThat(source.avgDaysByEmployee(id)).isEqualTo(source.avgDaysByEmployee(id));
+            var metrics = source.workloadByEmployee(List.of(id, anotherId));
+            assertThat(metrics).containsOnlyKeys(id, anotherId);
+            assertThat(metrics).isEqualTo(source.workloadByEmployee(List.of(id, anotherId)));
+            assertThat(metrics.get(id).openInvestigations()).isBetween(1L, 9L);
+            assertThat(metrics.get(id).transfers()).isBetween(0L, 2L);
+            assertThat(metrics.get(id).avgDays()).isBetween(3.0, 5.9);
             assertThat(source.workloadTotals()).isEqualTo(new StatisticsRepository.WorkloadTotals(
                     2, 3, 3, 8, 6, List.of(
                     new StatisticsRepository.TransferStatusCount(
@@ -37,9 +40,8 @@ class StatisticsSourceTests {
         });
         contextRunner.withPropertyValues("notify.statistics.source=empty").run(context -> {
             var source = context.getBean(StatisticsRepository.class);
-            assertThat(source.openInvestigationsByEmployee(id)).isZero();
-            assertThat(source.transfersByEmployee(id)).isZero();
-            assertThat(source.avgDaysByEmployee(id)).isZero();
+            assertThat(source.workloadByEmployee(List.of(id, anotherId))).containsOnlyKeys(id, anotherId)
+                    .containsValue(new StatisticsRepository.EmployeeMetrics(0, 0, 0));
             assertThat(source.workloadTotals()).isEqualTo(new StatisticsRepository.WorkloadTotals(
                     0, 0, 0, 0, 0, List.of()));
             assertThat(source.sample()).isFalse();

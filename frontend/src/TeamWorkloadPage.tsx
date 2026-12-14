@@ -50,7 +50,7 @@ export default function TeamWorkloadPage({ getAccessToken }: { getAccessToken?: 
     async function load() {
       try {
         const token = getAccessToken ? await getAccessToken() : undefined
-        const response = await fetch(`/api/workload?sort=${sort}`, {
+        const response = await fetch('/api/workload?sort=openDesc', {
           signal: controller.signal, cache: 'no-store',
           ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
         })
@@ -66,7 +66,7 @@ export default function TeamWorkloadPage({ getAccessToken }: { getAccessToken?: 
     }
     void load()
     return () => { active = false; controller.abort(); window.clearTimeout(timeout) }
-  }, [sort, attempt, getAccessToken])
+  }, [attempt, getAccessToken])
 
   const workload = state.kind === 'ready' ? state.workload : null
   const employees = [...(workload?.employees ?? [])].sort((a, b) =>
