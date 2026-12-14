@@ -96,7 +96,7 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         <Route index element={<PlaceholderPage title="Home" />} />
         <Route path="investigations" element={<PlaceholderPage title="Investigations" />} />
         {/* NTF-44: employees search the same collected notices to start an investigation. */}
-        <Route path="search" element={<NoticeSearchPage />} />
+        <Route path="search" element={<NoticeSearchPage staff getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="notices/:id" element={<NoticePage />} />
         <Route path="reports" element={<PlaceholderPage title="Reports" />} />
         <Route path="statistics" element={<StatisticsPage user={user} getAccessToken={clientAuth?.getAccessToken} />} />

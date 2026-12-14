@@ -174,3 +174,157 @@ city and newspaper, and **View notice** opens the full notice (`/notices/:id`, F
   backend with the `dev` profile loads ten fictional sample notices into an empty table
   (try searching `Tremblay`, `Gagnon` or `Zzyx`). Sample data is never loaded without `dev`.
 - Not in the NTF-44 MVP: the Figma filter sidebar, sort menu and pagination.
+
+## Search sample client records (NTF-45 / US-02.4)
+
+Employees and managers open **Search records** at `/search` (default staff mode,
+also `/search?mode=clients`). Public visitors and clients retain NTF-44's public
+notice search. Staff can select **Search public obituary notices** at
+`/search?mode=notices`; existing notice cards and full-notice navigation remain.
+
+`GET /api/client-matches?name=Jean%20Tremblay` requires EMPLOYEE or MANAGER under
+the existing Spring Security staff access matrix. It uses the usual Auth0 bearer
+token; anonymous callers get 401 and CLIENT/unknown roles get 403. Responses have
+`Cache-Control: no-store`. No account details or JPA entities are returned.
+
+The single required criterion is an obituary name with at least two letters and
+at most 100 characters after trimming, matching NTF-44 validation. Spaces,
+hyphens, apostrophes and accents are supported. Missing, blank, too short and
+overlong names return HTTP 400 ProblemDetail with `detail` and `fieldErrors.name`
+before accessing either source. Duplicate names or unknown query parameters,
+including source selectors, also return 400. No date/location filter, score,
+pagination or sorting control is added; NTF-44 does not implement these yet.
+
+### Synthetic client boundary
+
+`SyntheticClientCatalog` holds eight immutable fictional profiles with predictable
+`SYN-` identifiers, full name, nullable birth year and nullable city. It is a closed
+catalog, independent of authentication accounts in every environment. There is no
+repository, import endpoint, runtime data-source setting or request flag that can
+select real records. Search depends only on this catalog and `NoticeSearchService`.
+Adding an account cannot add a matching profile. No actual client dataset is used.
+No contact, financial, policy, SIN or account identifiers are held in the catalog.
+
+The small fixed catalog is an MVP implementation decision, not an approved Sun Life
+specification. It avoids an editable sample table that could accidentally receive
+account imports. Catalog data is available without seeding a database, survives
+restarts unchanged, and cannot create duplicate rows. No Flyway migration is needed.
+Matches are calculated on request, never persisted; there is no established
+candidate/investigation handoff model in this checkout. Nothing changes client
+status or creates investigations. Existing volumes and migrations are untouched.
+
+### Matching rules and limitations
+
+1. Reuse NTF-44's stored-notice name search: all search words must occur in the
+   notice name. Its query considers up to 500 candidates and compares the 50 most
+   recent results. The UI discloses these limits; narrow the name when needed.
+2. Compare each returned notice against the closed catalog. Full normalized names
+   must be equal; a partial name can find a notice but cannot establish a client pair.
+   Normalization follows existing NTF-44 rules: strip accents, ignore case and
+   apostrophes, replace hyphens with spaces, trim and collapse whitespace.
+   No fuzzy matching, nicknames or reordered full names are inferred.
+3. Compare birth year and city only when both sides provide them. City uses the
+   same text normalization. Never infer a birth date or year from age/death date.
+4. An unequal available year or city yields `CONFLICTING_INFORMATION`, returned
+   separately in `conflicts` and excluded from potential-match totals. This
+   conservative city rule can miss people who moved; employees must investigate.
+5. An equal name plus at least one equal available year/city and no conflict yields
+   `POTENTIAL_MATCH`. An equal name without corroboration yields `AMBIGUOUS` and
+   is explicitly marked as requiring investigation. Both appear in `matches`.
+6. Different names are omitted. Multiple synthetic people/notices remain separate
+   pairs; a corroborated result can still be ambiguous in the real world.
+
+No result confirms a death. There are no confidence percentages or automatic
+decisions. Matching/missing/conflicting attributes remain visible for review.
+Birth-year equality is less precise than date-of-birth equality; the existing
+obituary model contains only `birthYear`, so date-of-birth comparisons are unavailable.
+
+The JSON response is `{name, syntheticClients:true, total, noticesSearched,
+noticeTotal, matches:[], conflicts:[]}`. Each pair contains `client` (id, fullName,
+birthYear, city), the existing NTF-44 `NoticeSummary` (id, name, dates, city,
+newspaper, excerpt), `noticeSource`, `status`, `matchingAttributes` and
+`conflictingAttributes`. Attribute codes are NAME, BIRTH_YEAR and CITY.
+A valid zero-match search returns HTTP 200 with an empty `matches` array. The UI
+announces no potential matches and can still show separately excluded conflicts.
+Loading, invalid criteria, unavailable service and denied access have distinct
+states; a new search hides older results and aborts obsolete requests.
+
+### NTF-48 integration boundary and deterministic fixtures
+
+No NTF-48 collector is present in the inspected main/feature checkout. Matching
+uses existing `NoticeSearchService` / `ObituaryNoticeRepository` and the existing
+`obituary_notice` table. No collector, scraper or duplicate obituary table is added.
+The expected stored contract is the existing `ObituaryNotice`: generated id,
+fullName, nullable birthYear/city, required deathDate/newspaper/publishedOn/
+noticeText/collectedAt, optional HTTPS sourceUrl, database-generated searchName.
+Nathan can populate that table without changing the matching API. Confirm his
+eventual schema, deduplication and source provenance with him before declaring
+integration complete. The 50/500 inherited search caps remain an integration limit.
+
+Existing `DevSampleNotices` loads ten fictional notices only with the `dev` profile
+and only into an empty obituary table. It does not overwrite existing notices.
+Reserved URLs starting `https://example.com/notify-dev/notices/` are labeled
+`DEVELOPMENT_FIXTURE`; other records are labeled `STORED_NOTICE`, which does not
+assert that NTF-48 collected or verified them. Never present fixtures as collected
+notices. Without `dev`, no fictional obituary data is automatically loaded.
+
+| Synthetic client | Relevant fictional notice | Expected outcome |
+| --- | --- | --- |
+| SYN-001 Jean Tremblay, 1948, Laval | Jean Tremblay, 1948, Laval | Potential; name/year/city |
+| SYN-002 whitespace/capitalization variant | Same Jean notice | Potential; same normalized attributes; separate person |
+| SYN-003 Jean Tremblay, 1975, Laval | Same Jean notice | Conflict: birth year; excluded |
+| SYN-004 Jean Tremblay, no year/city | Same Jean notice | Ambiguous; name only |
+| SYN-005 Fictional Zzyx | No notice | No match |
+| SYN-006 Lucien Gagnon, 1940, Montréal | Lucien Gagnon, no year/city | Ambiguous; optional notice data absent |
+| SYN-007 Céline Tremblay, 1949, Montréal | Céline Tremblay, 1949, Montréal | Potential; accented search supported |
+| SYN-008 Jean Tremblay, 1948, Québec | Jean notice in Laval | Conflict: city; excluded |
+
+Unit/integration tests create their own deterministic obituary fixtures in an
+isolated PostgreSQL Testcontainer; they do not depend on dev application seeding.
+Browser tests use the existing dev notices in their own ephemeral Compose database.
+
+### Development and verification
+
+With the configured local database running, start the backend from `notify-backend`:
+`$env:SPRING_PROFILES_ACTIVE='dev'; $env:NOTIFY_DEV_USER_ROLE='EMPLOYEE';
+.\mvnw.cmd spring-boot:run` (existing database environment variables are required;
+see environment/development guides). From `frontend`, `npm ci` then `npm run dev`.
+Open `http://localhost:5173/search`. Standard production HTTPS startup remains
+`docker compose up --build -d` from the root; it uses Auth0, not a dev user.
+
+Run `.\mvnw.cmd -B -ntp verify` in `notify-backend`; it includes matching rules,
+actual Flyway/PostgreSQL searches, validation without repository calls, staff
+authorization, refusal of source overrides and portal-account isolation. A
+synthetic portal sentinel with a matching name is neither included nor modified;
+account repository mocks must receive no calls. Existing NTF-44 tests still run.
+
+In `frontend`, run `npm ci`, `npm run lint`, `npm test`, `npm run test:coverage`,
+`npm run build`. `ClientMatchSearch.test.tsx` covers API requests, token forwarding,
+results/evidence, privacy labeling, ambiguity/conflicts, invalid/empty/loading/error
+states and the existing NTF-44 staff search mode. These are component tests.
+
+For actual desktop Chromium and Pixel 7 emulation, install Chromium and configure
+trusted local certificates as in the testing guide, then run:
+
+```powershell
+cd frontend
+$env:NODE_EXTRA_CA_CERTS = Join-Path (mkcert -CAROOT) 'rootCA.pem'
+npm run test:e2e -- client-matches.spec.ts
+```
+
+The existing runner automatically builds a unique project and ephemeral tmpfs
+PostgreSQL. It adds an employee app and HTTPS proxy for the four NTF-45 scenarios;
+`E2E_EMPLOYEE_PORT` optionally selects its HTTPS port. The default Caddy upstream
+is unchanged; this test-only proxy sets `APP_UPSTREAM=app-employee:8080`. No generated
+container name is used. Existing client/manager processes and tests are preserved.
+Unfiltered CI browser runs discover the new spec automatically. Screenshots are
+saved outside the checkout under the OS temp directory at
+`notify-ntf45-screenshots/<isolated-project>/<browser-profile>/`.
+
+Milestone 2 documents, the access-control specification, and actual Figma mockups
+are unavailable in this checkout; the existing Figma node references and search
+design conventions were reused. There is no working application translation
+system (EN/FR is static), so this follows the established English UI convention.
+French localization remains dependent on the team's localization work. The
+matching rules, catalog and response limits above are documented MVP decisions
+pending team review, not claimed approved client specifications.

@@ -50,6 +50,52 @@ services:
       - edge
       - notify
 
+  # NTF-45: isolated authenticated employee for matching browser tests.
+  app-employee:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_AUTH0_DOMAIN: ""
+        VITE_AUTH0_CLIENT_ID: ""
+        VITE_AUTH0_AUDIENCE: ""
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_PROFILES_ACTIVE: dev
+      NOTIFY_DEV_USER_NAME: E2E Employee
+      NOTIFY_DEV_USER_ROLE: EMPLOYEE
+      DB_HOST: db
+      DB_PORT: 5432
+      POSTGRES_DB: ${E2E_SUPPORT_DB:-ntf42_e2e}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      AUTH0_ISSUER_URI: https://auth0-not-configured.invalid/
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "10", "http://localhost:8080/api/status"]
+      interval: 10s
+      timeout: 12s
+      start_period: 60s
+      retries: 5
+    networks:
+      - edge
+      - notify
+
+  proxy-employee:
+    extends:
+      file: compose.yaml
+      service: proxy
+    ports: !override
+      - "127.0.0.1:${E2E_EMPLOYEE_PORT:-8444}:443"
+    environment:
+      HTTPS_PORT: ${E2E_EMPLOYEE_PORT:-8444}
+      APP_UPSTREAM: app-employee:8080
+    depends_on:
+      app-employee:
+        condition: service_healthy
+
   db:
     environment:
       POSTGRES_DB: ${E2E_SUPPORT_DB:-ntf42_e2e}

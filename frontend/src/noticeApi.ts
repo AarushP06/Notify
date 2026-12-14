@@ -1,3 +1,5 @@
+import type { GetAccessToken } from './auth'
+
 /** NTF-44: public obituary notice search (GET /api/public/notices). */
 
 export type NoticeSummary = {
@@ -26,13 +28,13 @@ export function isSearchTooShort(name: string) {
   return (name.match(/\p{L}/gu)?.length ?? 0) < MIN_SEARCH_LETTERS
 }
 
-async function getJson(url: string, signal: AbortSignal) {
+async function getJson(url: string, signal: AbortSignal, token?: string) {
   const controller = new AbortController()
   const abort = () => controller.abort()
   signal.addEventListener('abort', abort)
   const timeout = window.setTimeout(abort, 8000)
   try {
-    return await fetch(url, { signal: controller.signal, cache: 'no-store', headers: { Accept: 'application/json' } })
+    return await fetch(url, { signal: controller.signal, cache: 'no-store', headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
   } finally {
     window.clearTimeout(timeout)
     signal.removeEventListener('abort', abort)
@@ -81,4 +83,38 @@ export function longDate(isoDate: string) {
   const [year, month, day] = isoDate.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day))
     .toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
+}
+
+export type MatchAttribute = 'NAME' | 'BIRTH_YEAR' | 'CITY'
+export type ClientMatch = {
+  client: { id: string; fullName: string; birthYear: number | null; city: string | null }
+  notice: NoticeSummary
+  noticeSource: 'DEVELOPMENT_FIXTURE' | 'STORED_NOTICE'
+  status: 'POTENTIAL_MATCH' | 'AMBIGUOUS' | 'CONFLICTING_INFORMATION'
+  matchingAttributes: MatchAttribute[]
+  conflictingAttributes: MatchAttribute[]
+}
+export type ClientMatchResult =
+  | { kind: 'results'; total: number; noticesSearched: number; noticeTotal: number; matches: ClientMatch[]; conflicts: ClientMatch[] }
+  | { kind: 'invalid'; message: string }
+  | { kind: 'denied' }
+  | { kind: 'unavailable' }
+
+export async function searchClientMatches(name: string, signal: AbortSignal, getAccessToken?: GetAccessToken): Promise<ClientMatchResult> {
+  try {
+    const token = getAccessToken ? await getAccessToken() : undefined
+    if (signal.aborted) return { kind: 'unavailable' }
+    const response = await getJson(`/api/client-matches?name=${encodeURIComponent(name)}`, signal, token)
+    if (response.status === 401 || response.status === 403) return { kind: 'denied' }
+    if (response.status === 400) {
+      const problem = await response.json() as { detail?: string }
+      return { kind: 'invalid', message: typeof problem.detail === 'string' ? problem.detail : TOO_SHORT_MESSAGE }
+    }
+    if (!response.ok) return { kind: 'unavailable' }
+    const data = await response.json() as Omit<Extract<ClientMatchResult, { kind: 'results' }>, 'kind'> & { syntheticClients?: boolean }
+    if (data.syntheticClients !== true || typeof data.total !== 'number' || !Array.isArray(data.matches) || !Array.isArray(data.conflicts)) return { kind: 'unavailable' }
+    return { ...data, kind: 'results' }
+  } catch {
+    return { kind: 'unavailable' }
+  }
 }

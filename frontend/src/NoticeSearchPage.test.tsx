@@ -23,11 +23,11 @@ function Where() {
   return <output data-testid="where">{location.pathname + location.search}</output>
 }
 
-function renderAt(path: string) {
+function renderAt(path: string, staff = false) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/search" element={<NoticeSearchPage />} />
+        <Route path="/search" element={<NoticeSearchPage staff={staff} />} />
         <Route path="/notices/:id" element={<NoticePage />} />
         <Route path="/" element={<h1>Home page</h1>} />
       </Routes>
@@ -131,4 +131,24 @@ describe('NTF-44 search candidate records', () => {
     renderAt('/notices/999')
     expect(await screen.findByRole('heading', { name: 'Notice not found' })).toBeInTheDocument()
   })
+})
+
+
+it.each(['clients', 'notices'])('preserves criteria and %s mode after viewing a fixture notice', async mode => {
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.includes('/api/client-matches')
+    ? json(200, { syntheticClients: true, total: 1, noticesSearched: 1, noticeTotal: 1, conflicts: [], matches: [{
+      client: { id: 'SYN-001', fullName: 'Jean Tremblay', birthYear: 1948, city: 'Laval' }, notice: jean,
+      noticeSource: 'DEVELOPMENT_FIXTURE', status: 'POTENTIAL_MATCH', matchingAttributes: ['NAME', 'BIRTH_YEAR'], conflictingAttributes: [],
+    }] })
+    : url.startsWith('/api/public/notices/')
+      ? json(200, { ...jean, noticeText: 'Fictional obituary.', sourceUrl: 'https://example.com/notify-dev/notices/1' })
+      : json(200, { total: 1, notices: [jean] }))))
+  renderAt(`/search?mode=${mode}&name=Tremblay`, true)
+  fireEvent.click(await screen.findByRole('link', { name: mode === 'clients' ? 'View notice for sample client SYN-001' : 'View notice for Jean Tremblay' }))
+  expect(await screen.findByText(/Fictional development obituary fixture.*Published/)).toBeInTheDocument()
+  const back = screen.getByRole('link', { name: 'Search results' })
+  expect(back).toHaveAttribute('href', `/search?name=Tremblay&mode=${mode}`)
+  fireEvent.click(back)
+  expect(screen.getByLabelText('Name of the person')).toHaveValue('Tremblay')
+  expect(screen.getByRole('heading', { name: mode === 'clients' ? 'Search client records' : 'Search public obituary notices', level: 1 })).toBeInTheDocument()
 })

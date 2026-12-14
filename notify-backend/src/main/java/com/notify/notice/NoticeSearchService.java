@@ -34,13 +34,8 @@ public class NoticeSearchService {
      */
     @Transactional(readOnly = true)
     public Result search(String name) {
-        String normalized = normalize(name == null ? "" : name);
-        if (name != null && name.strip().length() > MAX_LENGTH) {
-            throw new InvalidNoticeSearchException("Search for at most " + MAX_LENGTH + " characters.");
-        }
-        if (normalized.codePoints().filter(Character::isLetter).count() < MIN_LETTERS) {
-            throw new InvalidNoticeSearchException("Enter at least " + MIN_LETTERS + " letters to search.");
-        }
+        validate(name);
+        String normalized = normalize(name);
         List<String> terms = Arrays.asList(normalized.split(" "));
         // Query the database with the longest word, then keep notices that contain every word.
         String longest = terms.stream().max(Comparator.comparingInt(String::length)).orElseThrow();
@@ -49,6 +44,16 @@ public class NoticeSearchService {
                 .filter(notice -> terms.stream().allMatch(term -> notice.getSearchName().contains(term)))
                 .toList();
         return new Result(matches.size(), matches.stream().limit(PAGE_SIZE).toList());
+    }
+
+    static void validate(String name) {
+        String normalized = normalize(name == null ? "" : name);
+        if (name != null && name.strip().length() > MAX_LENGTH) {
+            throw new InvalidNoticeSearchException("Search for at most " + MAX_LENGTH + " characters.");
+        }
+        if (normalized.codePoints().filter(Character::isLetter).count() < MIN_LETTERS) {
+            throw new InvalidNoticeSearchException("Enter at least " + MIN_LETTERS + " letters to search.");
+        }
     }
 
     @Transactional(readOnly = true)

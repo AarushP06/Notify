@@ -396,7 +396,7 @@ describe('NTF-16 sign-out', () => {
 
 describe('NTF-44 notice search routes', () => {
   it.each(['guest', 'employee'] as const)('opens the notice search for a %s', async (visitor) => {
-    window.history.replaceState({}, '', '/search')
+    window.history.replaceState({}, '', visitor === 'employee' ? '/search?mode=notices' : '/search')
     if (visitor === 'employee') mockApi('EMPLOYEE')
     else mockGuestApi()
     render(<App />)
@@ -410,5 +410,24 @@ describe('NTF-44 notice search routes', () => {
     mockGuestApi()
     render(<App />)
     expect(await screen.findByRole('link', { name: 'Search notices' })).toHaveAttribute('href', '/search')
+  })
+})
+
+
+describe('NTF-45 staff search routes', () => {
+  it.each(['EMPLOYEE', 'MANAGER'] as const)('opens sample matching for %s', async role => {
+    window.history.replaceState({}, '', '/search')
+    mockApi(role)
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Search client records' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Search records' })).toHaveAttribute('href', '/search')
+    expect(screen.getByText(/All clients are synthetic/)).toBeInTheDocument()
+  })
+  it('does not expose sample matching controls to portal clients', async () => {
+    window.history.replaceState({}, '', '/search?mode=clients')
+    mockApi('CLIENT')
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Search public obituary notices' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Search client records' })).not.toBeInTheDocument()
   })
 })
