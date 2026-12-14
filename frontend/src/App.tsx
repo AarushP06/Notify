@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
 import AccountsPage from './AccountsPage'
 import AppShell from './AppShell'
 import NoticePage from './NoticePage'
@@ -26,16 +26,15 @@ function MessagePage({ title, message }: { title: string; message: string }) {
 }
 
 /**
- * Sign-in through Auth0: clients (NTF-4) and staff (NTF-21). Absent when Auth0 is not configured.
+ * Sign-in for clients (NTF-4) and staff (NTF-21), on Notify's own page (NTF-57).
+ * Absent when Auth0 is not configured.
  */
 export type ClientAuth = {
   getAccessToken?: GetAccessToken
-  /** Opens Auth0 Universal Login, pre-filled with the email when given. */
-  signIn: (email?: string) => void
-  /** NTF-16: ends the Auth0 session and returns to `returnTo` (an app path, default "/"). */
+  /** Signs in with these credentials. Resolves to null when signed in, or a message to show. */
+  signIn: (email: string, password: string) => Promise<string | null>
+  /** NTF-16: ends the session and returns to `returnTo` (an app path, default "/"). */
   signOut: (returnTo?: string) => void
-  /** NTF-21: why the last Auth0 sign-in failed or was cancelled; null when it did not. */
-  signInError?: string | null
 }
 
 function TransfersPage() {
@@ -55,20 +54,16 @@ function ManagerOnly({ user }: { user: User }) {
 }
 
 function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: ClientAuth }) {
-  const { search } = useLocation()
   if (!user || user.role === 'CLIENT') {
-    // NTF-21: Auth0 returns failed or cancelled sign-ins to "/?error=..."; show them on the
-    // sign-in page. Only while the error is in the URL, so "/" still opens the public site later.
-    const signInFailed = !user && Boolean(clientAuth?.signInError) && new URLSearchParams(search).has('error')
     return (
       <Routes>
         {/* NTF-21: the Figma "Start / Sign in" page has its own header, outside the public shell.
             A signed-in client has nothing to sign in to, so goes home. */}
         <Route path="sign-in" element={user
           ? <Navigate to="/" replace />
-          : <SignInPage signIn={clientAuth?.signIn} error={clientAuth?.signInError} />} />
+          : <SignInPage signIn={clientAuth?.signIn} />} />
         <Route element={<PublicShell isClient={user?.role === 'CLIENT'} clientAuth={clientAuth} />}>
-          <Route index element={signInFailed ? <Navigate to="/sign-in" replace /> : <PlaceholderPage title="Obituaries" />} />
+          <Route index element={<PlaceholderPage title="Obituaries" />} />
           <Route path="browse" element={<PlaceholderPage title="Browse notices" />} />
           <Route path="newspapers" element={<PlaceholderPage title="Newspapers" />} />
           <Route path="how-it-works" element={<PlaceholderPage title="How it works" />} />
