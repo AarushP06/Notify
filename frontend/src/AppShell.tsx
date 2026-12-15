@@ -7,6 +7,7 @@ import homeEmployeeIcon from './assets/icons/home-employee.svg'
 import homeManagerIcon from './assets/icons/home-manager.svg'
 import investigationsIcon from './assets/icons/investigations.svg'
 import reportsIcon from './assets/icons/reports.svg'
+import collectionIcon from './assets/icons/collection.svg'
 import accountsIcon from './assets/icons/accounts.svg'
 import transfersIcon from './assets/icons/transfers.svg'
 import statisticsIcon from './assets/icons/statistics.svg'
@@ -17,6 +18,7 @@ const pageTitles: Record<string, string> = {
   '/': 'Home',
   '/investigations': 'Investigations',
   '/reports': 'Reports',
+  '/collection': 'Collection',
   '/statistics': 'Statistics',
   '/workload': 'Home  /  Team workload',
   '/accounts': 'Accounts',
@@ -87,6 +89,7 @@ function Sidebar({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
           <NavigationItem label="Home" to="/" activeOnWorkload icon={user.role === 'MANAGER' ? homeManagerIcon : homeEmployeeIcon} />
           <NavigationItem label="Investigations" to="/investigations" icon={investigationsIcon} />
           <NavigationItem label="Reports" to="/reports" icon={reportsIcon} />
+          <NavigationItem label="Collection" to="/collection" icon={collectionIcon} />
         </div>
         <div className="nav-group">
           <div className="nav-heading">{user.role === 'MANAGER' ? 'ADMIN' : 'INSIGHTS'}</div>
