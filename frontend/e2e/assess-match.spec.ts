@@ -107,7 +107,11 @@ test('NTF-46: manager confirms a match and the saved state survives reload', asy
 test('NTF-46: Not sure yet leaves review pending and records the reason', async ({ page }, testInfo) => {
   const id = strongCandidate()
   await page.goto(`${employeeOrigin}/investigations/matches/${id}`)
-  await page.getByRole('radio', { name: /Not sure yet/ }).check()
+  const notSure = page.getByRole('radio', { name: /Not sure yet/ })
+  // The mobile emulator can hit-test against a stale scroll position on this long page.
+  // Space activates the native radio through the keyboard without changing what is tested.
+  if (testInfo.project.name === 'mobile-chromium') await notSure.press('Space')
+  else await notSure.check()
   await page.getByRole('textbox', { name: 'Reason (optional)' }).fill('Need to check the policy file')
   await saveDecision(page, testInfo.project.name)
   await expect(page.getByText('Review pending')).toBeVisible()
