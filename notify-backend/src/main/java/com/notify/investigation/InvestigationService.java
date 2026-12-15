@@ -1,7 +1,11 @@
 package com.notify.investigation;
 
 import java.time.Clock;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import com.notify.account.UserAccount;
 import com.notify.account.UserAccountRepository;
@@ -35,6 +39,21 @@ public class InvestigationService {
         this.evidence = evidence;
         this.accounts = accounts;
         this.clock = clock;
+    }
+
+    /** The Investigations list: the newest 200 cases first, open and closed. */
+    @Transactional(readOnly = true)
+    public List<InvestigationSummary> list() {
+        var cases = matches.findTop200ByOrderByCreatedAtDescCaseNumberDesc();
+        Map<UUID, ReviewRecord> reviewed = reviews.findAllById(cases.stream().map(CandidateMatch::getId).toList())
+                .stream().collect(Collectors.toMap(ReviewRecord::getCaseId, Function.identity()));
+        return cases.stream().map(match -> {
+            var review = reviewed.get(match.getId());
+            return new InvestigationSummary(match.getId(), match.getCaseNumber(), match.getClient().getFullName(),
+                    match.getClient().getPolicyNumber(), match.getScore(), match.getStatus(),
+                    review == null ? ReviewStatus.IN_REVIEW : review.getStatus(),
+                    review == null ? null : review.getOutcome(), match.getCreatedAt());
+        }).toList();
     }
 
     @Transactional(readOnly = true)

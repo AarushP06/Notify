@@ -1,5 +1,6 @@
 package com.notify.investigation;
 
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
@@ -26,6 +27,12 @@ public class InvestigationController {
 
     public InvestigationController(InvestigationService service) {
         this.service = service;
+    }
+
+    /** The Investigations list, newest first. */
+    @GetMapping
+    public ResponseEntity<List<InvestigationSummary>> list() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list());
     }
 
     @GetMapping("/{id}")
