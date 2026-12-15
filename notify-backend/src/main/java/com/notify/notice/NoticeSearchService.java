@@ -83,7 +83,7 @@ public class NoticeSearchService {
     }
 
     /** Same rules as the search_name column: lower case, no accents, hyphens become spaces, no apostrophes. */
-    static String normalize(String value) {
+    public static String normalize(String value) {
         String withoutAccents = Normalizer.normalize(value, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
         return withoutAccents.replace('-', ' ')
                 .replace("'", "")

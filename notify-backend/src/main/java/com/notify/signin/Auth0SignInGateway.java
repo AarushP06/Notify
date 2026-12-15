@@ -1,5 +1,6 @@
 package com.notify.signin;
 
+import java.net.URI;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -54,10 +55,35 @@ public class Auth0SignInGateway {
                               @Value("${notify.auth0.sign-in.client-id:}") String confidentialClientId,
                               @Value("${notify.auth0.sign-in.client-secret:}") String confidentialClientSecret,
                               @Value("${spring.security.oauth2.resourceserver.jwt.audiences:}") String audience,
-                              @Value("${notify.auth0.connection:Username-Password-Authentication}") String connection) {
-        this(RestClient.builder().requestFactory(timeouts()), domain,
+                              @Value("${notify.auth0.connection:Username-Password-Authentication}") String connection,
+                              @Value("${notify.auth0.sign-in.base-url:}") String baseUrl,
+                              @Value("${notify.auth0.sign-in.allow-insecure-base-url:false}") boolean allowInsecureBaseUrl) {
+        this(RestClient.builder().requestFactory(timeouts()), signInBaseUrl(domain, baseUrl, allowInsecureBaseUrl),
                 confidentialClientId.isBlank() || confidentialClientSecret.isBlank() ? spaClientId : confidentialClientId,
                 confidentialClientId.isBlank() ? "" : confidentialClientSecret, audience, connection);
+    }
+
+    /**
+     * Where passwords are sent: https://{domain}, unless the E2E-only base-url override is set. The override is
+     * refused at startup unless it is https, or plain http is explicitly allowed for the test stack, so a mistake
+     * in production can never send real passwords somewhere unencrypted.
+     */
+    static String signInBaseUrl(String domain, String override, boolean allowInsecure) {
+        if (override.isBlank()) return domain.isBlank() ? "" : "https://" + domain;
+        String scheme;
+        try {
+            URI uri = URI.create(override.trim());
+            scheme = uri.getScheme() == null || uri.getHost() == null ? "" : uri.getScheme().toLowerCase();
+        } catch (IllegalArgumentException exception) {
+            scheme = "";
+        }
+        if (!scheme.equals("https") && !(scheme.equals("http") && allowInsecure)) {
+            throw new IllegalStateException("AUTH0_SIGNIN_BASE_URL must be an https:// address (plain http:// is "
+                    + "only allowed in the E2E test stack with AUTH0_SIGNIN_ALLOW_INSECURE_BASE_URL=true).");
+        }
+        log.warn("AUTH0_SIGNIN_BASE_URL is set: passwords are sent to {} instead of Auth0. This is for E2E tests "
+                + "only and must never be set in production.", override.trim());
+        return override.trim();
     }
 
     private static SimpleClientHttpRequestFactory timeouts() {
@@ -67,10 +93,13 @@ public class Auth0SignInGateway {
         return requestFactory;
     }
 
-    /** Tests pass a builder bound to a mock server. An empty {@code clientSecret} means the public SPA client. */
-    Auth0SignInGateway(RestClient.Builder restClientBuilder, String domain, String clientId, String clientSecret,
+    /**
+     * Tests pass a builder bound to a mock server. {@code baseUrl} is Auth0's address (https://{domain}), empty when
+     * Auth0 is not configured. An empty {@code clientSecret} means the public SPA client.
+     */
+    Auth0SignInGateway(RestClient.Builder restClientBuilder, String baseUrl, String clientId, String clientSecret,
                        String audience, String connection) {
-        this.restClient = domain.isBlank() ? null : restClientBuilder.baseUrl("https://" + domain).build();
+        this.restClient = baseUrl.isBlank() ? null : restClientBuilder.baseUrl(baseUrl).build();
         this.clientId = clientId;
         this.clientSecret = clientSecret;
         this.audience = audience;

@@ -29,6 +29,12 @@ public class ObituaryNotice {
     @Column(name = "birth_year", updatable = false)
     private Integer birthYear;
 
+    @Column(name = "birth_date", updatable = false)
+    private LocalDate birthDate;
+
+    @Column(name = "spouse_name", length = 200, updatable = false)
+    private String spouseName;
+
     @Column(name = "death_date", nullable = false, updatable = false)
     private LocalDate deathDate;
 
@@ -63,10 +69,19 @@ public class ObituaryNotice {
 
     public ObituaryNotice(String fullName, Integer birthYear, LocalDate deathDate, String city, String newspaper,
                           LocalDate publishedOn, String noticeText, String sourceUrl, Instant collectedAt) {
+        this(fullName, birthYear, null, deathDate, city, null, newspaper, publishedOn,
+                noticeText, sourceUrl, collectedAt);
+    }
+
+    public ObituaryNotice(String fullName, Integer birthYear, LocalDate birthDate, LocalDate deathDate,
+                          String city, String spouseName, String newspaper, LocalDate publishedOn,
+                          String noticeText, String sourceUrl, Instant collectedAt) {
         this.fullName = fullName;
         this.birthYear = birthYear;
+        this.birthDate = birthDate;
         this.deathDate = deathDate;
         this.city = city;
+        this.spouseName = spouseName;
         this.newspaper = newspaper;
         this.publishedOn = publishedOn;
         this.noticeText = noticeText;
@@ -97,6 +112,14 @@ public class ObituaryNotice {
 
     public Integer getBirthYear() {
         return birthYear;
+    }
+
+    public LocalDate getBirthDate() {
+        return birthDate;
+    }
+
+    public String getSpouseName() {
+        return spouseName;
     }
 
     public LocalDate getDeathDate() {

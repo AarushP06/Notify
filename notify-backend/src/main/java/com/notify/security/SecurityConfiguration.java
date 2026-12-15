@@ -54,6 +54,8 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/support-tickets/*/replies")
                         .hasRole(Role.MANAGER.name())
                         .requestMatchers(HttpMethod.GET, "/api/workload").hasRole(Role.MANAGER.name())
+                        .requestMatchers("/api/matches/*", "/api/matches/*/decision")
+                        .hasAnyRole(Role.EMPLOYEE.name(), Role.MANAGER.name())
                         .requestMatchers("/api/accounts", "/api/accounts/**",
                                 "/api/transfers", "/api/transfers/**",
                                 "/api/transfer-destinations", "/api/transfer-destinations/**",

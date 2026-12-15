@@ -1,5 +1,7 @@
 package com.notify.signin;
 
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +32,28 @@ class Auth0SignInGatewayTests {
     private static final String PASSWORD = java.util.UUID.randomUUID() + "Aa1";
     private static final String TOKEN = java.util.UUID.randomUUID().toString();
     private static final String CLIENT_IP = "203.0.113.7";
+    @Test
+    void passwordsGoToAuth0OverHttpsByDefault() {
+        assertThat(Auth0SignInGateway.signInBaseUrl("tenant.ca.auth0.com", "", false))
+                .isEqualTo("https://tenant.ca.auth0.com");
+        assertThat(Auth0SignInGateway.signInBaseUrl("", "", false)).isEmpty();
+    }
+
+    @Test
+    void theBaseUrlOverrideMustBeHttpsUnlessTheTestStackAllowsHttp() {
+        assertThat(Auth0SignInGateway.signInBaseUrl("tenant.ca.auth0.com", "https://auth0.example.test", false))
+                .isEqualTo("https://auth0.example.test");
+        for (String refused : List.of("http://fake-auth0:8080", "ftp://fake-auth0", "fake-auth0:8080", "not a url")) {
+            assertThatThrownBy(() -> Auth0SignInGateway.signInBaseUrl("tenant.ca.auth0.com", refused, false))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("https://");
+        }
+        assertThat(Auth0SignInGateway.signInBaseUrl("tenant.ca.auth0.com", "http://fake-auth0:8080", true))
+                .isEqualTo("http://fake-auth0:8080");
+        assertThatThrownBy(() -> Auth0SignInGateway.signInBaseUrl("", "ftp://fake-auth0", true))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
     private static final String TOKEN_URL = "https://tenant.ca.auth0.com/oauth/token";
     private MockRestServiceServer auth0;
     private Auth0SignInGateway gateway;
@@ -38,7 +62,7 @@ class Auth0SignInGatewayTests {
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         auth0 = MockRestServiceServer.bindTo(builder).build();
-        gateway = new Auth0SignInGateway(builder, "tenant.ca.auth0.com", "spa-client-id", "",
+        gateway = new Auth0SignInGateway(builder, "https://tenant.ca.auth0.com", "spa-client-id", "",
                 "https://api.notify.local", "Username-Password-Authentication");
     }
 
@@ -68,7 +92,7 @@ class Auth0SignInGatewayTests {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         String secret = java.util.UUID.randomUUID().toString();
-        var confidential = new Auth0SignInGateway(builder, "tenant.ca.auth0.com", "web-client-id", secret,
+        var confidential = new Auth0SignInGateway(builder, "https://tenant.ca.auth0.com", "web-client-id", secret,
                 "https://api.notify.local", "Username-Password-Authentication");
         server.expect(requestTo(TOKEN_URL))
                 .andExpect(header("auth0-forwarded-for", CLIENT_IP))

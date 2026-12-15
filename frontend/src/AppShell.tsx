@@ -30,12 +30,13 @@ const pageTitles: Record<string, string> = {
   '/access-denied': 'Access denied',
 }
 
-function NavigationItem({ label, to, icon, activeOnWorkload = false }:
-  { label: string; to: string; icon: string; activeOnWorkload?: boolean }) {
+function NavigationItem({ label, to, icon, activeOnWorkload = false, activeOnMatch = false }:
+  { label: string; to: string; icon: string; activeOnWorkload?: boolean; activeOnMatch?: boolean }) {
   const { pathname } = useLocation()
   return (
     <NavLink to={to} end={to === '/'} className={({ isActive }) =>
-      'nav-link' + (isActive || (activeOnWorkload && pathname === '/workload') ? ' active' : '')}>
+      'nav-link' + (isActive || (activeOnWorkload && pathname === '/workload') ||
+        (activeOnMatch && pathname.startsWith('/investigations/matches/')) ? ' active' : '')}>
       <img src={icon} alt="" />
       <span>{label}</span>
     </NavLink>
@@ -90,6 +91,7 @@ function Sidebar({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
           <NavigationItem label="Home" to="/" activeOnWorkload icon={user.role === 'MANAGER' ? homeManagerIcon : homeEmployeeIcon} />
           <NavigationItem label="Search records" to="/search" icon={searchIcon} />
           <NavigationItem label="Investigations" to="/investigations" icon={investigationsIcon} />
+          <NavigationItem label="Investigations" to="/investigations" activeOnMatch icon={investigationsIcon} />
           <NavigationItem label="Reports" to="/reports" icon={reportsIcon} />
           <NavigationItem label="Collection" to="/collection" icon={collectionIcon} />
         </div>
@@ -117,13 +119,16 @@ function Sidebar({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
 
 export default function AppShell({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
   const { pathname } = useLocation()
-  const title = pageTitles[pathname] ?? (pathname.startsWith('/notices/') ? 'Notice' : 'Page not found')
+  const [matchCaseNumber, setMatchCaseNumber] = useState<number | null>(null)
+  const title = pathname.startsWith('/investigations/matches/')
+    ? `Investigations  /  ${matchCaseNumber === null ? '' : `Case #${matchCaseNumber}  /  `}Assess match`
+    : pageTitles[pathname] ?? (pathname.startsWith('/notices/') ? 'Notice' : 'Page not found')
   return (
     <div className="app-shell">
       <Sidebar user={user} onSignOut={onSignOut} />
       <div className="main-column">
         <header className="top-bar"><span className="top-bar-title">{title}</span><StatusIndicator /></header>
-        <main className="page-content"><Outlet /></main>
+        <main className="page-content"><Outlet context={{ setMatchCaseNumber }} /></main>
       </div>
     </div>
   )
