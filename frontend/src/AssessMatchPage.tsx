@@ -161,6 +161,8 @@ function MatchView({ match, getAccessToken, onSaved }: {
       <Link className="assess-outline assess-back" to="/investigations"><img src={backArrow} alt="" />Back to matches</Link>
     </div>
     <StatusLine match={match} />
+    {/* NTF-40: a case is closed on its own page; a dismissed match cannot confirm a death. */}
+    {match.status !== 'DISMISSED' && <Link className="assess-close-case" to={`/investigations/${match.id}`}>Close case</Link>}
     <div className="assess-comparison">
       <ComparisonCard kind="client" match={match} />
       <ComparisonCard kind="notice" match={match} />
