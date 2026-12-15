@@ -74,11 +74,15 @@ class InvestigationListTests {
         var notice = notices.save(new ObituaryNotice(clientName, 1948, LocalDate.parse("2026-10-21"), "Laval",
                 "La Presse", LocalDate.parse("2026-10-23"), "Fictional notice",
                 "https://example.com/notice/" + UUID.randomUUID(), Instant.now()));
-        var client = clients.save(new ClientRecord(UUID.randomUUID(),
-                "L-" + UUID.randomUUID().toString().substring(0, 8), clientName,
+        long caseNumber = NEXT_CASE_NUMBER.getAndIncrement();
+        var client = clients.save(new ClientRecord(UUID.randomUUID(), policyNumberOf(caseNumber), clientName,
                 LocalDate.parse("1948-03-12"), "Laval", null, ClientRecord.PolicyStatus.ACTIVE, null));
-        return matches.save(new CandidateMatch(UUID.randomUUID(), NEXT_CASE_NUMBER.getAndIncrement(),
-                notice, client, score, null, createdAt));
+        return matches.save(new CandidateMatch(UUID.randomUUID(), caseNumber, notice, client, score, null, createdAt));
+    }
+
+    // The saved match holds a lazy client that cannot be read outside a transaction, so tests derive the policy number.
+    private static String policyNumberOf(long caseNumber) {
+        return "L-" + caseNumber;
     }
 
     private void decide(CandidateMatch match, String decision) throws Exception {
@@ -102,7 +106,7 @@ class InvestigationListTests {
                     .andExpect(jsonPath("$[0].id").value(newer.getId().toString()))
                     .andExpect(jsonPath("$[0].caseNumber").value(newer.getCaseNumber()))
                     .andExpect(jsonPath("$[0].clientName").value("Chantal Tremblay"))
-                    .andExpect(jsonPath("$[0].policyNumber").value(newer.getClient().getPolicyNumber()))
+                    .andExpect(jsonPath("$[0].policyNumber").value(policyNumberOf(newer.getCaseNumber())))
                     .andExpect(jsonPath("$[0].score").value(41))
                     .andExpect(jsonPath("$[0].matchStatus").value("PENDING"))
                     .andExpect(jsonPath("$[0].status").value("IN_REVIEW"))
