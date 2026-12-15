@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
 import AccountsPage from './AccountsPage'
 import AppShell from './AppShell'
+import CollectionSchedulePage from './CollectionSchedulePage'
 import NoticePage from './NoticePage'
 import NoticeSearchPage from './NoticeSearchPage'
 import PublicShell from './PublicShell'
@@ -80,7 +81,7 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
           {/* NTF-44: search collected notices by name, and open the full notice. */}
           <Route path="search" element={<NoticeSearchPage />} />
           <Route path="notices/:id" element={<NoticePage />} />
-          {['investigations', 'reports', 'statistics', 'support', 'accounts', 'transfers', 'transfers/destination'].map((path) =>
+          {['investigations', 'reports', 'statistics', 'support', 'accounts', 'transfers', 'transfers/destination', 'collection'].map((path) =>
             <Route key={path} path={path} element={<Navigate to="/" replace />} />)}
           <Route path="*" element={<MessagePage title="Page not found" message="We couldn't find the page you're looking for." />} />
         </Route>
@@ -99,6 +100,8 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         <Route path="search" element={<NoticeSearchPage />} />
         <Route path="notices/:id" element={<NoticePage />} />
         <Route path="reports" element={<PlaceholderPage title="Reports" />} />
+        {/* NTF-48: employees set the daily time notices are collected, and see the recorded runs. */}
+        <Route path="collection" element={<CollectionSchedulePage getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="statistics" element={<StatisticsPage user={user} getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="support" element={<PlaceholderPage title="Support" />} />
         <Route path="support/new" element={<Navigate to="/access-denied" replace />} />
