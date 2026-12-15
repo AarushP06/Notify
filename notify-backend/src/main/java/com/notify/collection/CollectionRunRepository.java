@@ -9,4 +9,6 @@ public interface CollectionRunRepository extends JpaRepository<CollectionRun, Lo
     List<CollectionRun> findTop10ByOrderByStartedAtDescIdDesc();
 
     boolean existsByStatus(CollectionRunStatus status);
+
+    List<CollectionRun> findByStatus(CollectionRunStatus status);
 }

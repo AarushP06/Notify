@@ -49,9 +49,13 @@ public class CollectionScheduler {
         this.clock = clock;
     }
 
-    /** After a restart, the saved schedule keeps triggering runs. */
+    /**
+     * After a restart: runs cut off by the restart are marked FAILED, and the saved schedule keeps
+     * triggering runs.
+     */
     @EventListener(ApplicationReadyEvent.class)
     public void start() {
+        collector.failInterruptedRuns();
         schedules.findById(CollectionSchedule.ID).ifPresent(schedule -> schedule(schedule.getRunTime()));
     }
 

@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** NTF-48 Scenario 1: a scheduled run collects new notices from each active source and is recorded. */
@@ -183,6 +184,25 @@ class NoticeCollectorTests {
         // Internal error details are not stored or shown to staff.
         assertThat(sourceResults).extracting(CollectionRunSource::getError)
                 .containsExactly("The source's notices could not be saved.");
+    }
+
+    @Test
+    void runsLeftRunningByARestartAreMarkedFailedWithAnEndTime() {
+        var interrupted = new CollectionRun(START.minusSeconds(3600));
+        when(runs.findByStatus(CollectionRunStatus.RUNNING)).thenReturn(List.of(interrupted));
+
+        assertThat(collector.failInterruptedRuns()).isEqualTo(1);
+
+        assertThat(interrupted.getStatus()).isEqualTo(CollectionRunStatus.FAILED);
+        assertThat(interrupted.getEndedAt()).isEqualTo(START);
+        verify(runs).saveAll(List.of(interrupted));
+    }
+
+    @Test
+    void nothingChangesWhenNoRunWasInterrupted() {
+        when(runs.findByStatus(CollectionRunStatus.RUNNING)).thenReturn(List.of());
+
+        assertThat(collector.failInterruptedRuns()).isZero();
     }
 
     @Test

@@ -58,6 +58,23 @@ public class NoticeCollector {
         }
     }
 
+    /**
+     * At startup no run can be in progress yet, so a run still marked RUNNING was cut off by a crash
+     * or redeploy. Marks each one FAILED with an end time, so "Collect now" is not blocked forever.
+     * Returns how many were marked.
+     */
+    public int failInterruptedRuns() {
+        List<CollectionRun> interrupted = runs.findByStatus(CollectionRunStatus.RUNNING);
+        Instant now = clock.instant();
+        interrupted.forEach(run -> run.interrupt(now));
+        runs.saveAll(interrupted);
+        if (!interrupted.isEmpty()) {
+            log.warn("{} collection run(s) were interrupted by a restart and are now marked FAILED",
+                    interrupted.size());
+        }
+        return interrupted.size();
+    }
+
     private CollectionRun run() {
         CollectionRun run = runs.save(new CollectionRun(clock.instant()));
         int collected = 0;

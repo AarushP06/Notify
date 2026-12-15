@@ -82,9 +82,20 @@ class CollectionSchedulerTests {
 
         scheduler(true).start();
 
+        verify(collector).failInterruptedRuns();
         var trigger = ArgumentCaptor.forClass(Trigger.class);
         verify(taskScheduler).schedule(any(Runnable.class), trigger.capture());
         assertThat(((CronTrigger) trigger.getValue()).getExpression()).isEqualTo("0 45 5 * * *");
+    }
+
+    @Test
+    void interruptedRunsAreClearedAtStartupEvenWithoutASchedule() {
+        when(schedules.findById(CollectionSchedule.ID)).thenReturn(Optional.empty());
+
+        scheduler(true).start();
+
+        verify(collector).failInterruptedRuns();
+        verify(taskScheduler, never()).schedule(any(Runnable.class), any(Trigger.class));
     }
 
     @Test

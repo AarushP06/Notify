@@ -58,6 +58,15 @@ public class CollectionRun {
         }
     }
 
+    /**
+     * Ends a run the application stopped in the middle of (crash or redeploy): it can no longer
+     * finish, so it is recorded as failed.
+     */
+    void interrupt(Instant now) {
+        this.endedAt = now.isBefore(startedAt) ? startedAt : now;
+        this.status = CollectionRunStatus.FAILED;
+    }
+
     public Long getId() {
         return id;
     }

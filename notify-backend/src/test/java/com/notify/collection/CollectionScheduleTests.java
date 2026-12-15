@@ -69,6 +69,9 @@ class CollectionScheduleTests {
     @Autowired
     private NoticeCollector collector;
 
+    @Autowired
+    private CollectionScheduler scheduler;
+
     @MockitoBean
     private NoticeFeed feed;
 
@@ -224,6 +227,28 @@ class CollectionScheduleTests {
                 .andExpect(status().isNotFound());
         mockMvc.perform(get("/api/collection-schedule/runs/{id}", run.getId()).with(CLIENT))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aRunCutOffByARestartIsMarkedFailedSoCollectNowWorksAgain() throws Exception {
+        // A run that was still RUNNING when the application stopped.
+        runs.save(new CollectionRun(Instant.now().minusSeconds(600)));
+        mockMvc.perform(post("/api/collection-schedule/runs").with(EMPLOYEE))
+                .andExpect(status().isConflict());
+
+        scheduler.start();
+
+        assertThat(runs.findAll()).singleElement().satisfies(run -> {
+            assertThat(run.getStatus()).isEqualTo(CollectionRunStatus.FAILED);
+            assertThat(run.getEndedAt()).isNotNull();
+        });
+        mockMvc.perform(post("/api/collection-schedule/runs").with(EMPLOYEE))
+                .andExpect(status().isAccepted());
+        long deadline = System.currentTimeMillis() + 10_000;
+        while ((runs.count() < 2 || runs.existsByStatus(CollectionRunStatus.RUNNING))
+                && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50);
+        }
     }
 
     @Test
