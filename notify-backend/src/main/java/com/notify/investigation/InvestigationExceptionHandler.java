@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-/** Short messages for the Close case form; the case is never changed when one of these is returned. */
+/** Short messages for investigation actions; validation errors leave the case unchanged. */
 @RestControllerAdvice(assignableTypes = InvestigationController.class)
 class InvestigationExceptionHandler {
 
@@ -68,6 +68,19 @@ class InvestigationExceptionHandler {
         var problem = problem(HttpStatus.CONFLICT, "This investigation is already closed.");
         problem.setProperty("code", "ALREADY_CLOSED");
         return problem;
+    }
+
+    @ExceptionHandler(InvestigationEvidenceService.CaseClosedException.class)
+    ProblemDetail evidenceClosed() {
+        var problem = problem(HttpStatus.CONFLICT,
+                "This case is closed. Evidence and notes can no longer be added.");
+        problem.setProperty("code", "CASE_CLOSED");
+        return problem;
+    }
+
+    @ExceptionHandler(InvestigationEvidenceService.InvalidEvidenceException.class)
+    ProblemDetail invalidEvidence(InvestigationEvidenceService.InvalidEvidenceException exception) {
+        return problem(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
