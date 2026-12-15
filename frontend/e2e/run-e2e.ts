@@ -59,6 +59,7 @@ async function distinctPort(configured?: string) {
 }
 const employeePort = await distinctPort(process.env.E2E_EMPLOYEE_PORT)
 const emptyManagerPort = await distinctPort(process.env.E2E_EMPTY_MANAGER_PORT)
+const clientPort = await distinctPort(process.env.E2E_CLIENT_PORT)
 // NTF-57: Notify with real sign-in, against the fake Auth0 (e2e/fake-auth0.ts).
 const signInPort = await distinctPort(process.env.E2E_SIGNIN_PORT)
 const env = {
@@ -84,6 +85,8 @@ const env = {
   E2E_EMPLOYEE_ORIGIN: `http://localhost:${employeePort}`,
   E2E_EMPTY_MANAGER_PORT: emptyManagerPort,
   E2E_EMPTY_MANAGER_ORIGIN: `http://localhost:${emptyManagerPort}`,
+  E2E_CLIENT_PORT: clientPort,
+  E2E_CLIENT_ORIGIN: `http://localhost:${clientPort}`,
   E2E_SIGNIN_PORT: signInPort,
   E2E_SIGNIN_ORIGIN: `http://localhost:${signInPort}`,
   // The only password the fake Auth0 accepts, new for every run.
