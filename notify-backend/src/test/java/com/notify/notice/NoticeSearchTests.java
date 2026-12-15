@@ -98,6 +98,7 @@ class NoticeSearchTests {
                 .andExpect(jsonPath("$.fullName").value("Jean Tremblay"))
                 .andExpect(jsonPath("$.noticeText").value(org.hamcrest.Matchers.startsWith("Jean Tremblay passed away.")))
                 .andExpect(jsonPath("$.newspaper").value("La Presse"))
+                .andExpect(jsonPath("$.noticeSource").value("STORED_NOTICE"))
                 .andExpect(jsonPath("$.sourceUrl").exists());
         mockMvc.perform(get("/api/public/notices/{id}", jeanId + 1000)).andExpect(status().isNotFound());
     }

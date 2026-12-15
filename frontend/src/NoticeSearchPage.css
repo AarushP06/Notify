@@ -294,3 +294,13 @@
   .notice-text, .notice-details { padding: 24px 20px; }
   .notice-facts { grid-template-columns: 1fr; }
 }
+
+/* NTF-45 staff matching mode, using the existing search/card design. */
+.client-search-modes { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 auto 24px; max-width: 780px; }
+.client-search-modes a { color: var(--notice-link); padding: 8px 0; }
+.client-search-modes [aria-current] { font-weight: 600; border-bottom: 2px solid currentColor; }
+.client-match-privacy { max-width: 780px; margin: 0 auto; padding: 12px 16px; border-radius: 8px; background: #e8eefb; color: var(--notice-navy); font-size: 14px; }
+.client-match-card { overflow-wrap: anywhere; }
+.client-match-card p { margin: 0; }
+.client-match-status { font-weight: 600; color: var(--notice-navy); }
+.notice-search-input button:disabled { opacity: .5; cursor: wait; }
