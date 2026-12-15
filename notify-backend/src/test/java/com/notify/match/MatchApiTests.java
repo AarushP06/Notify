@@ -26,6 +26,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -62,7 +63,7 @@ class MatchApiTests {
                     .andExpect(jsonPath("$.status").value("PENDING"))
                     .andExpect(jsonPath("$.client.policyNumber").isNotEmpty())
                     .andExpect(jsonPath("$.notice.newspaper").value("La Presse"))
-                    .andExpect(jsonPath("$.notice.sourceUrl").value("https://example.com/notice"))
+                    .andExpect(jsonPath("$.notice.sourceUrl").value(startsWith("https://example.com/notice/")))
                     .andExpect(jsonPath("$.notice.noticeText").value("Fictional notice"))
                     .andExpect(jsonPath("$.comparedFields[0].result").value("AGREES"))
                     .andExpect(jsonPath("$.comparedFields[1].noticeValue").value("1948-03-12 (age 78)"))
@@ -178,7 +179,8 @@ class MatchApiTests {
     private CandidateMatch sample(int score) {
         var notice = notices.save(new ObituaryNotice("Jean Tremblay", 1948, LocalDate.parse("1948-03-12"),
                 LocalDate.parse("2026-10-21"), "Laval", "Louise Gagnon", "La Presse",
-                LocalDate.parse("2026-10-23"), "Fictional notice", "https://example.com/notice", Instant.now()));
+                LocalDate.parse("2026-10-23"), "Fictional notice",
+                "https://example.com/notice/" + UUID.randomUUID(), Instant.now()));
         var client = clients.save(new ClientRecord(UUID.randomUUID(),
                 "L-" + UUID.randomUUID().toString().substring(0, 8), "Jean Tremblay",
                 LocalDate.parse("1948-03-12"), "Laval", "Louise Tremblay",
