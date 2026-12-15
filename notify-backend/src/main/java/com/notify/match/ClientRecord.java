@@ -47,6 +47,11 @@ public class ClientRecord {
         this.dateOfDeath = dateOfDeath;
     }
 
+    /** NTF-40: the client is confirmed deceased. A date already recorded is kept. */
+    public void recordDeath(LocalDate date) {
+        if (dateOfDeath == null) dateOfDeath = date;
+    }
+
     public UUID getId() { return id; }
     public String getPolicyNumber() { return policyNumber; }
     public String getFullName() { return fullName; }

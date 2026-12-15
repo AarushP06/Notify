@@ -71,3 +71,6 @@
 .assess-state p { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
 @media (max-width: 920px) { .assess-comparison { grid-template-columns: 1fr; } }
 @media (max-width: 660px) { .assess-page-head, .assess-saved-body { align-items: flex-start; flex-direction: column; } .assess-options { grid-template-columns: 1fr; } .assess-form-bottom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } .assess-reason { grid-column: 1 / -1; } .assess-form-bottom > .assess-outline, .assess-save { width: 100%; } .assess-below-comparison { align-items: flex-start; flex-direction: column; } .assess-text-button { margin-left: 0; } }
+
+/* NTF-40: link to the Close case page. */
+.assess-close-case { align-self: flex-start; color: #1d4ed8; font-size: 13px; font-weight: 600; }
