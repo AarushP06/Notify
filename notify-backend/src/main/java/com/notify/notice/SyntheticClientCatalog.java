@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 
 /** Closed, immutable fictional dataset. Never populated from portal accounts, imports or configuration. */
 @Component
+@org.springframework.context.annotation.Profile({"dev", "test"})
 public final class SyntheticClientCatalog {
     public record Profile(String id, String fullName, Integer birthYear, String city) { }
 

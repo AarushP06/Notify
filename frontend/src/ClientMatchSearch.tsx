@@ -74,10 +74,10 @@ export default function ClientMatchSearch({ getAccessToken }: { getAccessToken?:
       </div>}
       {result?.kind === 'denied' && <p role="alert">Sign in as an employee or manager to search sample client records.</p>}
       {result?.kind === 'results' && <>
-        <p className="notice-results-count" role="status">{result.total === 0
+        <p className="notice-results-count" role="status">{result.total + result.conflicts.length === 0
           ? 'No potential matches were found for your search criteria.'
-          : `${result.total} potential matches, including ambiguous records. Investigation required.`}</p>
-        <p>Compared {result.noticesSearched} notices. Results follow the existing search limit of 50 recent notices within up to 500 name candidates. Narrow the name for more specific results.</p>
+          : `${result.total + result.conflicts.length} ${result.total + result.conflicts.length === 1 ? 'record' : 'records'}: ${result.total} potential ${result.total === 1 ? 'match' : 'matches'} (including ambiguous records) and ${result.conflicts.length} conflicting ${result.conflicts.length === 1 ? 'record' : 'records'}. Investigation required.`}</p>
+        <p>Compared all {result.noticesSearched} notices matching your search criteria.</p>
         {result.matches.length > 0 && <ul className="notice-list">{result.matches.map(match =>
           <MatchCard key={`${match.client.id}:${match.notice.id}`} match={match} searchedName={name} />)}</ul>}
         {result.conflicts.length > 0 && <>

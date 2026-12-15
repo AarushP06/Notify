@@ -25,7 +25,7 @@ function NoticeView({ notice, searchedName, searchMode }: { notice: NoticeDetail
           <div className="notice-hero-body">
             <PortraitPlaceholder className="notice-hero-portrait" />
             <div className="notice-hero-text">
-              <p className="notice-pill">{notice.sourceUrl?.startsWith('https://example.com/notify-dev/notices/') ? 'Fictional development obituary fixture' : 'Public notice'}  ·  Published {longDate(notice.publishedOn)}</p>
+              <p className="notice-pill">{notice.noticeSource === 'DEVELOPMENT_FIXTURE' ? 'Fictional development obituary fixture' : 'Public notice'}  ·  Published {longDate(notice.publishedOn)}</p>
               <h1 id="notice-name">{notice.fullName}</h1>
               <p className="notice-hero-years">{lifeYears(notice)}</p>
               {notice.city && <p className="notice-hero-place">{notice.city}</p>}

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Protected by the existing EMPLOYEE/MANAGER API role matrix. No client source selector is accepted. */
 @RestController
+@org.springframework.context.annotation.Profile({"dev", "test"})
 public class ClientMatchController {
     private final ClientMatchService service;
 

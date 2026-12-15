@@ -141,7 +141,7 @@ it.each(['clients', 'notices'])('preserves criteria and %s mode after viewing a 
       noticeSource: 'DEVELOPMENT_FIXTURE', status: 'POTENTIAL_MATCH', matchingAttributes: ['NAME', 'BIRTH_YEAR'], conflictingAttributes: [],
     }] })
     : url.startsWith('/api/public/notices/')
-      ? json(200, { ...jean, noticeText: 'Fictional obituary.', sourceUrl: 'https://example.com/notify-dev/notices/1' })
+      ? json(200, { ...jean, noticeText: 'Fictional obituary.', sourceUrl: 'https://example.org/fixture/1', noticeSource: 'DEVELOPMENT_FIXTURE' })
       : json(200, { total: 1, notices: [jean] }))))
   renderAt(`/search?mode=${mode}&name=Tremblay`, true)
   fireEvent.click(await screen.findByRole('link', { name: mode === 'clients' ? 'View notice for sample client SYN-001' : 'View notice for Jean Tremblay' }))

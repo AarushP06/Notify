@@ -20,13 +20,13 @@ class ClientMatchServiceTests {
     @Test void sameNoticeCanHaveMultipleCandidatesWithoutDeduplicatingPeopleByName() {
         var fixture = ClientMatchingRulesTests.notice("Jean Tremblay", 1948, "Laval");
         org.springframework.test.util.ReflectionTestUtils.setField(fixture, "id", 1L);
-        when(notices.search("Jean")).thenReturn(new NoticeSearchService.Result(1, List.of(fixture)));
+        when(notices.searchForMatching("Jean")).thenReturn(new NoticeSearchService.Result(1, List.of(fixture)));
         var result = service.search("Jean");
         assertThat(result.syntheticClients()).isTrue();
         assertThat(result.matches()).extracting(match -> match.client().id()).containsExactly("SYN-001", "SYN-002", "SYN-004");
         assertThat(result.conflicts()).extracting(match -> match.client().id()).containsExactly("SYN-003", "SYN-008");
         assertThat(result.matches()).allMatch(match -> match.noticeSource().equals("DEVELOPMENT_FIXTURE"));
-        verify(notices).search("Jean");
+        verify(notices).searchForMatching("Jean");
         verify(clients).profiles();
     }
 
@@ -41,7 +41,7 @@ class ClientMatchServiceTests {
             var notice = ClientMatchingRulesTests.notice("Jean Tremblay", 1948, "Laval");
             org.springframework.test.util.ReflectionTestUtils.setField(notice, "id", 2L);
             org.springframework.test.util.ReflectionTestUtils.setField(notice, "sourceUrl", source);
-            when(notices.search("Jean")).thenReturn(new NoticeSearchService.Result(1, List.of(notice)));
+            when(notices.searchForMatching("Jean")).thenReturn(new NoticeSearchService.Result(1, List.of(notice)));
             assertThat(service.search("Jean").matches()).allMatch(match -> match.noticeSource().equals("STORED_NOTICE"));
         }
     }

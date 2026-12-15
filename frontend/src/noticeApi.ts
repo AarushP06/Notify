@@ -13,7 +13,7 @@ export type NoticeSummary = {
   excerpt: string
 }
 
-export type NoticeDetails = Omit<NoticeSummary, 'excerpt'> & { noticeText: string; sourceUrl: string | null }
+export type NoticeDetails = Omit<NoticeSummary, 'excerpt'> & { noticeText: string; sourceUrl: string | null; noticeSource: 'DEVELOPMENT_FIXTURE' | 'STORED_NOTICE' }
 
 export type NoticeSearchResult =
   | { kind: 'results'; total: number; notices: NoticeSummary[] }
@@ -102,7 +102,8 @@ export type ClientMatchResult =
 
 export async function searchClientMatches(name: string, signal: AbortSignal, getAccessToken?: GetAccessToken): Promise<ClientMatchResult> {
   try {
-    const token = getAccessToken ? await getAccessToken() : undefined
+    const token = getAccessToken ? await getAccessToken().catch(() => undefined) : undefined
+    if (getAccessToken && !token) return { kind: 'denied' }
     if (signal.aborted) return { kind: 'unavailable' }
     const response = await getJson(`/api/client-matches?name=${encodeURIComponent(name)}`, signal, token)
     if (response.status === 401 || response.status === 403) return { kind: 'denied' }

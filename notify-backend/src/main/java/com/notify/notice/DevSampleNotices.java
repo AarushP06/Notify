@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 class DevSampleNotices implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DevSampleNotices.class);
-    private static final String SOURCE = "https://example.com/notify-dev/notices/";
+    private static final String SOURCE = NoticeResponses.DEVELOPMENT_NOTICE_PREFIX;
 
     private final ObituaryNoticeRepository repository;
     private final Clock clock;

@@ -2,6 +2,7 @@ package com.notify.notice;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.UUID;
 import com.notify.notice.SyntheticClientCatalog.Profile;
 import org.junit.jupiter.api.Test;
 import static com.notify.notice.ClientMatchingRules.Attribute.*;
@@ -12,7 +13,7 @@ class ClientMatchingRulesTests {
     static ObituaryNotice notice(String name, Integer year, String city) {
         return new ObituaryNotice(name, year, LocalDate.of(2026, 10, 21), city, "Fictional source",
                 LocalDate.of(2026, 10, 23), "Synthetic obituary fixture.",
-                "https://example.com/notify-dev/notices/ntf45", Instant.parse("2026-10-23T12:00:00Z"));
+                NoticeResponses.DEVELOPMENT_NOTICE_PREFIX + UUID.randomUUID(), Instant.parse("2026-10-23T12:00:00Z"));
     }
 
     @Test void corroboratedNameMatchesWithEvidence() {

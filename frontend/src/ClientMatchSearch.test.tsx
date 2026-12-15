@@ -84,6 +84,38 @@ describe('NTF-45 staff matching in existing search page', () => {
     expect(await screen.findByText('Potential match — investigation required')).toBeInTheDocument()
   })
 
+  it.each(['rejected', 'missing'])('asks the user to sign in again when token acquisition is %s', async failure => {
+    const fetch = vi.fn(); vi.stubGlobal('fetch', fetch)
+    const accessToken = vi.fn(async () => {
+      if (failure === 'rejected') throw new Error('login_required')
+      return undefined
+    })
+    show('/search?name=Jean', accessToken)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign in as an employee or manager')
+    expect(fetch).not.toHaveBeenCalled()
+    expect(screen.queryByText(/couldn’t reach the matching service/)).not.toBeInTheDocument()
+  })
+
+  it('counts all displayed records and uses the singular for one potential match', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, {
+      ...body, noticesSearched: 502, noticeTotal: 502,
+      conflicts: [{ ...match, client: { ...match.client, id: 'SYN-003' }, status: 'CONFLICTING_INFORMATION', conflictingAttributes: ['BIRTH_YEAR'] }],
+    })))
+    show('/search?name=Jean')
+    expect(await screen.findByText(/2 records: 1 potential match .* and 1 conflicting record/)).toBeInTheDocument()
+    expect(screen.getByText('Compared all 502 notices matching your search criteria.')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('does not announce an empty result when only conflicting records are returned', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, {
+      ...body, total: 0, matches: [], conflicts: [{ ...match, status: 'CONFLICTING_INFORMATION' }],
+    })))
+    show('/search?name=Jean')
+    expect(await screen.findByText(/1 record: 0 potential matches .* and 1 conflicting record/)).toBeInTheDocument()
+    expect(screen.queryByText('No potential matches were found for your search criteria.')).not.toBeInTheDocument()
+  })
+
   it('renders backend field validation', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(400, { detail: 'Invalid name criterion.' })))
     show('/search?name=Jean')

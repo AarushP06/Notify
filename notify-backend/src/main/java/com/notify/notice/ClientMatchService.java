@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** NTF-45: the only client source is the closed synthetic catalog; notices reuse NTF-44's stored source. */
 @Service
+@org.springframework.context.annotation.Profile({"dev", "test"})
 public class ClientMatchService {
     private final SyntheticClientCatalog clients;
     private final NoticeSearchService notices;
@@ -25,20 +26,17 @@ public class ClientMatchService {
     public record SearchResult(String name, boolean syntheticClients, int total, int noticesSearched,
                                int noticeTotal, List<Match> matches, List<Match> conflicts) { }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public SearchResult search(String name) {
         NoticeSearchService.validate(name); // Reject before any source access.
-        var found = notices.search(name);
+        var found = notices.searchForMatching(name);
         var matches = new ArrayList<Match>();
         var conflicts = new ArrayList<Match>();
         var profiles = clients.profiles();
         for (var notice : found.notices()) {
             for (var client : profiles) {
                 ClientMatchingRules.compare(client, notice).ifPresent(comparison -> {
-                    String source = notice.getSourceUrl() != null
-                            && notice.getSourceUrl().startsWith("https://example.com/notify-dev/notices/")
-                            ? "DEVELOPMENT_FIXTURE" : "STORED_NOTICE";
-                    var match = new Match(client, NoticeSummary.from(notice), source, comparison.status(),
+                    var match = new Match(client, NoticeSummary.from(notice), NoticeResponses.noticeSource(notice), comparison.status(),
                             comparison.matchingAttributes(), comparison.conflictingAttributes());
                     (comparison.status() == Status.CONFLICTING_INFORMATION ? conflicts : matches).add(match);
                 });

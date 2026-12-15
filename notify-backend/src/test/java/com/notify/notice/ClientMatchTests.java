@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -28,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
+@ActiveProfiles("test")
 class ClientMatchTests {
     @Container @ServiceConnection
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
@@ -62,8 +64,27 @@ class ClientMatchTests {
                 .andExpect(jsonPath("$.matches[2].status").value("AMBIGUOUS"))
                 .andExpect(jsonPath("$.conflicts", hasSize(2)))
                 .andExpect(jsonPath("$.conflicts[0].conflictingAttributes[0]").value("BIRTH_YEAR"));
-        verify(notices).findTop500BySearchNameContainingOrderByDeathDateDescIdDesc("jean");
+        verify(notices).findBySearchNameContainingOrderByDeathDateDescIdDesc(eq("jean"), any());
         verifyNoInteractions(accounts, staffAccounts);
+    }
+
+    @Test void olderMatchingNoticeIsFoundBeyondBothPublicSearchLimits() throws Exception {
+        // None of these newer candidates matches a sample client's full name.
+        jdbc.update("""
+                INSERT INTO obituary_notice(full_name, birth_year, death_date, city, newspaper, published_on,
+                    notice_text, source_url, collected_at)
+                SELECT 'Jean Fictional ' || n, 1980, DATE '2026-12-01', 'Laval', 'Synthetic publisher',
+                    DATE '2026-12-02', 'Synthetic pagination fixture', NULL, now()
+                FROM generate_series(1, 501) AS n
+                """);
+        mvc.perform(get("/api/client-matches").param("name", "Jean").with(user("Employee").roles("EMPLOYEE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.noticesSearched").value(502))
+                .andExpect(jsonPath("$.noticeTotal").value(502))
+                .andExpect(jsonPath("$.matches", hasSize(3)))
+                .andExpect(jsonPath("$.conflicts", hasSize(2)));
+        verify(notices, times(2)).findBySearchNameContainingOrderByDeathDateDescIdDesc(eq("jean"), any());
+        verify(notices, never()).findTop500BySearchNameContainingOrderByDeathDateDescIdDesc(anyString());
     }
 
     @Test void managerUsesExistingStaffAccessMatrixAndAccentedSearch() throws Exception {
