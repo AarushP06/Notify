@@ -32,7 +32,7 @@ class SecurityConfigurationTests {
     @Test
     void employeeCannotAccessManagerEndpoints() throws Exception {
         for (String path : new String[]{"/api/accounts", "/api/accounts/1", "/api/transfers",
-                "/api/statistics/workload"}) {
+                "/api/workload"}) {
             mockMvc.perform(get(path).with(user("Avery Employee").roles("EMPLOYEE")))
                     .andExpect(status().isForbidden());
         }

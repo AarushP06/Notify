@@ -21,6 +21,9 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.util.ReflectionTestUtils;
+import java.time.Instant;
+import java.util.Set;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -51,6 +54,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Testcontainers
 class AccountManagementTests {
+    @Test
+    void workloadListsOnlyActiveEmployees() throws Exception {
+        var now = Instant.parse("2026-12-14T00:00:00Z");
+        var active = new UserAccount(UUID.randomUUID(), "auth0|workload-active", "Active Employee",
+                "active-workload@example.com", Role.EMPLOYEE, UserAccount.Language.EN, Set.of(), now);
+        var inactive = new UserAccount(UUID.randomUUID(), "auth0|workload-inactive", "Inactive Employee",
+                "inactive-workload@example.com", Role.EMPLOYEE, UserAccount.Language.EN, Set.of(), now);
+        ReflectionTestUtils.setField(inactive, "active", false);
+        var manager = new UserAccount(UUID.randomUUID(), "auth0|workload-manager", "Team Manager",
+                "manager-workload@example.com", Role.MANAGER, UserAccount.Language.EN, Set.of(), now);
+        accounts.saveAll(List.of(active, inactive, manager));
+
+        mockMvc.perform(get("/api/workload").with(manager()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.employees.length()").value(1))
+                .andExpect(jsonPath("$.employees[0].id").value(active.getId().toString()))
+                .andExpect(jsonPath("$.employees[0].fullName").value("Active Employee"));
+    }
+
 
     @Container
     @ServiceConnection

@@ -1,6 +1,10 @@
-# Opt-in host access for a backend running in IntelliJ.
+# Opt-in local development settings. Never load this file in a deployed stack.
 # This file is NOT loaded by the default docker compose up command.
 services:
+  app:
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      NOTIFY_DEV_USER_ROLE: ${NOTIFY_DEV_USER_ROLE:-EMPLOYEE}
   db:
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"

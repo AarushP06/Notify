@@ -2,17 +2,28 @@ package com.notify.statistics;
 
 import com.notify.security.SecurityConfiguration;
 import com.notify.security.Role;
+import com.notify.account.UserAccount;
+import com.notify.account.UserAccountRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.Set;
+import java.util.UUID;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -26,6 +37,100 @@ class StatisticsControllerTests {
 
     @MockitoBean
     private StatisticsRepository repository;
+
+    @MockitoBean
+    private UserAccountRepository accounts;
+
+    @MockitoBean
+    private Clock clock;
+
+    @Test
+    void managerSeesActiveEmployeesSortedBothWaysWithNameTieBreak() throws Exception {
+        var ana = employee("Ana", "00000000-0000-0000-0000-000000000001");
+        var ben = employee("Ben", "00000000-0000-0000-0000-000000000002");
+        var zoe = employee("Zoe", "00000000-0000-0000-0000-000000000003");
+        when(accounts.findByRoleAndActiveTrue(Role.EMPLOYEE)).thenReturn(List.of(zoe, ben, ana));
+        when(repository.workloadByEmployee(List.of(zoe.getId(), ben.getId(), ana.getId())))
+                .thenReturn(Map.of(ana.getId(), new StatisticsRepository.EmployeeMetrics(3, 0, 0),
+                        ben.getId(), new StatisticsRepository.EmployeeMetrics(7, 2, 4.6),
+                        zoe.getId(), new StatisticsRepository.EmployeeMetrics(7, 0, 0)));
+        when(repository.workloadTotals()).thenReturn(new StatisticsRepository.WorkloadTotals(
+                2, 3, 3, 8, 6, List.of(
+                new StatisticsRepository.TransferStatusCount(
+                        StatisticsRepository.TransferStatus.WAITING_FOR_APPROVAL, 2),
+                new StatisticsRepository.TransferStatusCount(
+                        StatisticsRepository.TransferStatus.SENT_TO_POLICY_ADMINISTRATION, 14),
+                new StatisticsRepository.TransferStatusCount(
+                        StatisticsRepository.TransferStatus.REJECTED, 1),
+                new StatisticsRepository.TransferStatusCount(
+                        StatisticsRepository.TransferStatus.RECALLED, 1))));
+        when(repository.sample()).thenReturn(true);
+        when(clock.getZone()).thenReturn(ZoneId.of("America/Toronto"));
+        when(clock.instant()).thenReturn(Instant.parse("2026-12-14T15:00:00Z"));
+
+        mockMvc.perform(get("/api/workload").with(user("Morgan").roles("MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.employees[0].fullName").value("Ben"))
+                .andExpect(jsonPath("$.employees[1].fullName").value("Zoe"))
+                .andExpect(jsonPath("$.employees[2].fullName").value("Ana"))
+                .andExpect(jsonPath("$.employees[0].transfers").value(2))
+                .andExpect(jsonPath("$.employees[0].avgDays").value(4.6))
+                .andExpect(jsonPath("$.totalOpen").value(20))
+                .andExpect(jsonPath("$.summary.openCases").value(20))
+                .andExpect(jsonPath("$.summary.pendingTransfers").value(2))
+                .andExpect(jsonPath("$.summary.unassigned").value(3))
+                .andExpect(jsonPath("$.summary.olderThan7Days").value(3))
+                .andExpect(jsonPath("$.summary.closedThisWeek").value(8))
+                .andExpect(jsonPath("$.summary.closedLastWeek").value(6))
+                .andExpect(jsonPath("$.transfersByStatus[0].status").value("WAITING_FOR_APPROVAL"))
+                .andExpect(jsonPath("$.transfersByStatus[1].count").value(14))
+                .andExpect(jsonPath("$.sample").value(true))
+                .andExpect(jsonPath("$.lastUpdated").value("2026-12-14"));
+        mockMvc.perform(get("/api/workload?sort=openAsc").with(user("Morgan").roles("MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.employees[0].fullName").value("Ana"))
+                .andExpect(jsonPath("$.employees[1].fullName").value("Ben"))
+                .andExpect(jsonPath("$.employees[2].fullName").value("Zoe"));
+        verify(repository, times(2)).workloadByEmployee(List.of(zoe.getId(), ben.getId(), ana.getId()));
+    }
+
+    @Test
+    void workloadRejectsEmployeeVisitorAndBadSort() throws Exception {
+        mockMvc.perform(get("/api/workload").with(user("Avery").roles("EMPLOYEE")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/workload"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(accounts);
+        mockMvc.perform(get("/api/workload?sort=wrong").with(user("Morgan").roles("MANAGER")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void emptySourceReturnsZeroCountsWithoutSampleBadge() throws Exception {
+        var ana = employee("Ana", "00000000-0000-0000-0000-000000000001");
+        when(accounts.findByRoleAndActiveTrue(Role.EMPLOYEE)).thenReturn(List.of(ana));
+        when(repository.workloadByEmployee(List.of(ana.getId()))).thenReturn(
+                Map.of(ana.getId(), new StatisticsRepository.EmployeeMetrics(0, 0, 0)));
+        when(repository.workloadTotals()).thenReturn(new StatisticsRepository.WorkloadTotals(
+                0, 0, 0, 0, 0, List.of()));
+        mockMvc.perform(get("/api/workload").with(user("Morgan").roles("MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.employees[0].openInvestigations").value(0))
+                .andExpect(jsonPath("$.employees[0].transfers").value(0))
+                .andExpect(jsonPath("$.employees[0].avgDays").value(0.0))
+                .andExpect(jsonPath("$.totalOpen").value(0))
+                .andExpect(jsonPath("$.summary.openCases").value(0))
+                .andExpect(jsonPath("$.summary.unassigned").value(0))
+                .andExpect(jsonPath("$.transfersByStatus").isEmpty())
+                .andExpect(jsonPath("$.sample").value(false))
+                .andExpect(jsonPath("$.lastUpdated").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    private static UserAccount employee(String name, String id) {
+        return new UserAccount(UUID.fromString(id), "auth0|" + name, name, name + "@example.com",
+                Role.EMPLOYEE, UserAccount.Language.EN, Set.of(), Instant.EPOCH);
+    }
 
     @Test
     void employeeSeesTotalsAndLastUpdatedForDefaultPeriod() throws Exception {

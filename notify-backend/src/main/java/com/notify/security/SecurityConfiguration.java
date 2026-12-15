@@ -46,17 +46,20 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/status", "/api/public/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/clients/register").permitAll()
+                        // NTF-57: Notify's own sign-in page sends the credentials here.
+                        .requestMatchers(HttpMethod.POST, "/api/auth/sign-in").permitAll()
                         .requestMatchers("/api/clients/me", "/api/clients/me/**").hasRole(Role.CLIENT.name())
                         .requestMatchers(HttpMethod.POST, "/api/support-tickets").hasRole(Role.CLIENT.name())
                         .requestMatchers(HttpMethod.GET, "/api/support-tickets").hasRole(Role.MANAGER.name())
                         .requestMatchers(HttpMethod.POST, "/api/support-tickets/*/replies")
                         .hasRole(Role.MANAGER.name())
+                        .requestMatchers(HttpMethod.GET, "/api/workload").hasRole(Role.MANAGER.name())
                         .requestMatchers("/api/accounts", "/api/accounts/**",
                                 "/api/transfers", "/api/transfers/**",
                                 "/api/transfer-destinations", "/api/transfer-destinations/**",
                                 "/api/sources", "/api/sources/**",
                                 "/api/collection-runs", "/api/collection-runs/**",
-                                "/api/activity-log", "/api/statistics/workload")
+                                "/api/activity-log")
                         .hasRole(Role.MANAGER.name())
                         .requestMatchers("/api/me").authenticated()
                         .anyRequest().hasAnyRole(Role.EMPLOYEE.name(), Role.MANAGER.name()))
