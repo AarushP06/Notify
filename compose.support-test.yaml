@@ -110,6 +110,8 @@ services:
       AUTH0_AUDIENCE: https://api.notify.e2e.test
       AUTH0_ISSUER_URI: https://fake-auth0.e2e.test/
       AUTH0_SIGNIN_BASE_URL: http://fake-auth0:8080
+      # Test stack only: the fake Auth0 is plain http on the internal network.
+      AUTH0_SIGNIN_ALLOW_INSECURE_BASE_URL: "true"
       # With a JWK set URI, Spring checks the issuer without fetching Auth0's discovery document.
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://fake-auth0:8080/.well-known/jwks.json
     depends_on:
