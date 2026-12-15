@@ -11,15 +11,15 @@ ARG VITE_AUTH0_AUDIENCE=""
 ENV VITE_AUTH0_DOMAIN=$VITE_AUTH0_DOMAIN     VITE_AUTH0_CLIENT_ID=$VITE_AUTH0_CLIENT_ID     VITE_AUTH0_AUDIENCE=$VITE_AUTH0_AUDIENCE
 RUN npm run build
 
-FROM eclipse-temurin:21-jdk-jammy AS backend-build
+# NTF-28: use Maven from the image to avoid downloading it during CI builds.
+FROM maven:3.9-eclipse-temurin-21 AS backend-build
 WORKDIR /build/backend
-COPY notify-backend/.mvn/ .mvn/
-COPY notify-backend/mvnw notify-backend/pom.xml ./
-RUN sh ./mvnw -B -ntp dependency:go-offline
+COPY notify-backend/pom.xml ./
+RUN mvn -B -ntp dependency:go-offline
 COPY notify-backend/src/main/ src/main/
 COPY --from=frontend-build /build/frontend/dist/ src/main/resources/static/
 # Tests run separately with Docker available for Testcontainers.
-RUN sh ./mvnw -B -ntp -DskipTests package
+RUN mvn -B -ntp -DskipTests package
 
 FROM eclipse-temurin:21-jre-jammy AS runtime
 RUN apt-get update \
