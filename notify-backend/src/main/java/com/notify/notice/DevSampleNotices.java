@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Profile("dev")
+@Order(1)
 class DevSampleNotices implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DevSampleNotices.class);
@@ -42,13 +44,15 @@ class DevSampleNotices implements ApplicationRunner {
 
     private List<ObituaryNotice> samples() {
         return List.of(
-                notice("Jean Tremblay", 1948, "2026-10-21", "Laval", "La Presse", "2026-10-23", 1,
+                notice("Jean Tremblay", 1948, "1948-03-12", "2026-10-21", "Laval", "Louise Gagnon",
+                        "La Presse", "2026-10-23", 1,
                         "Jean Tremblay, age 78, of Laval, passed away peacefully on October 21, 2026. He was a devoted "
                         + "husband, father and grandfather who spent thirty years as a bus mechanic and loved fishing "
                         + "on the Rivière des Mille Îles. He is survived by his spouse Louise (born Gagnon), his "
                         + "children Marc and Sophie, and five grandchildren. Visitation will take place on Saturday, "
                         + "October 24, 2026, from 2 p.m. to 5 p.m. at Maison funéraire Lépine, Laval."),
-                notice("Chantal Tremblay", 1955, "2026-10-20", "Québec", "Le Soleil", "2026-10-22", 2,
+                notice("Chantal Tremblay", 1955, "1955-05-08", "2026-10-20", "Québec", "Robert Roy",
+                        "Le Soleil", "2026-10-22", 2,
                         "Chantal Tremblay, of Québec, died on October 20, 2026, at the age of 71. A retired teacher, "
                         + "she sang in her parish choir for forty years. Visitation will take place on Saturday from "
                         + "2 p.m. to 5 p.m. at the Maison funéraire Roy, Québec."),
@@ -82,5 +86,11 @@ class DevSampleNotices implements ApplicationRunner {
                                   String published, int number, String text) {
         return new ObituaryNotice(name, birthYear, LocalDate.parse(died), city, newspaper, LocalDate.parse(published),
                 text, SOURCE + number, clock.instant());
+    }
+
+    private ObituaryNotice notice(String name, Integer birthYear, String born, String died, String city,
+                                  String spouse, String newspaper, String published, int number, String text) {
+        return new ObituaryNotice(name, birthYear, LocalDate.parse(born), LocalDate.parse(died), city, spouse,
+                newspaper, LocalDate.parse(published), text, SOURCE + number, clock.instant());
     }
 }

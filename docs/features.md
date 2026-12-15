@@ -82,6 +82,50 @@ in the `empty` source until investigation records exist. Metrics for all employe
 batch source call; sorting works in either direction without refetching.
 Employees opening `/workload` return to `/statistics`.
 
+
+### Review a possible match (NTF-46, backend part 1)
+
+`client_record` stores Sun Life policy clients, separately from web `client_account`.
+`candidate_match` links one client record to one obituary notice, with a score and a
+reusable PENDING / CONFIRMED / DISMISSED status. The same migration adds structured
+notice birth date and spouse fields; NTF-48 may fill them during collection later.
+There is no matching or scoring process in this part.
+
+Employees and managers can GET `/api/matches/{id}` for the client and notice blocks,
+score strength and five compared fields. `POST /api/matches/{id}/decision` accepts
+`SAME_PERSON`, `DIFFERENT_PERSON` or `NOT_SURE`, plus an optional reason of at most
+500 characters. The first two choices confirm or dismiss the match; `NOT_SURE`
+leaves it pending. A final match cannot be decided again (409). Each choice is
+written to the append-only `match_decision` table in the same transaction. That table
+belongs to the match because `activity_log` belongs to a user account, while the
+deciding identity might not have a local account row. This endpoint does not close a case.
+
+The dev profile alone seeds three fictional examples into empty tables: case 1042
+(`00000000-0000-0000-0000-000000004611`) has a spouse surname to review, case 1043
+(`...4612`) has agreeing fields, and case 1044 (`...4613`) is a weak 41% match.
+The seed uses the existing fictional dev notices and never runs in the regular profile.
+
+The API E2E suite starts an isolated Compose stack with a tmpfs PostgreSQL database,
+checks the three samples and role access, then submits decisions and checks the stored
+status and history. It runs on desktop Chromium and Pixel 7 with the existing runner:
+
+```powershell
+cd frontend
+npm run test:e2e -- match-api.spec.ts
+```
+
+NTF-46 part 2 adds the employee and manager page at `/investigations/matches/{id}`.
+It compares the five structured fields, highlights weak scores, and saves a decision
+through the match API. Confirmed and dismissed matches show a saved state and cannot
+be decided again. The browser E2E suite opens all three dev samples, dismisses a weak
+match, checks the stale-decision conflict, confirms a match as a manager, saves a
+pending review with a reason, and checks missing-match and client access:
+
+```powershell
+cd frontend
+npm run test:e2e -- assess-match.spec.ts
+```
+
 For a local-only Compose session, set `NOTIFY_DEV_USER_ROLE=MANAGER` (or `EMPLOYEE`)
 and start with `docker compose -f compose.yaml -f compose.dev.yaml up`. The opt-in
 override enables the `dev` profile; the default `docker compose up` does not accept

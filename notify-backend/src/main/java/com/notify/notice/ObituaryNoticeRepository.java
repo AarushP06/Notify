@@ -1,10 +1,12 @@
 package com.notify.notice;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ObituaryNoticeRepository extends JpaRepository<ObituaryNotice, Long> {
+    Optional<ObituaryNotice> findBySourceUrl(String sourceUrl);
 
     /** Most recent deaths first. Spring Data escapes % and _ in the term. */
     List<ObituaryNotice> findTop500BySearchNameContainingOrderByDeathDateDescIdDesc(String term);

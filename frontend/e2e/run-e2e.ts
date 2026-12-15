@@ -59,6 +59,7 @@ async function distinctPort(configured?: string) {
 }
 const employeePort = await distinctPort(process.env.E2E_EMPLOYEE_PORT)
 const emptyManagerPort = await distinctPort(process.env.E2E_EMPTY_MANAGER_PORT)
+const clientPort = await distinctPort(process.env.E2E_CLIENT_PORT)
 const env = {
   ...process.env,
   POSTGRES_DB: database,
@@ -82,6 +83,8 @@ const env = {
   E2E_EMPLOYEE_ORIGIN: `http://localhost:${employeePort}`,
   E2E_EMPTY_MANAGER_PORT: emptyManagerPort,
   E2E_EMPTY_MANAGER_ORIGIN: `http://localhost:${emptyManagerPort}`,
+  E2E_CLIENT_PORT: clientPort,
+  E2E_CLIENT_ORIGIN: `http://localhost:${clientPort}`,
 }
 await access(env.TLS_CERT_FILE)
 await access(env.TLS_KEY_FILE)

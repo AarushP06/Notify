@@ -8,11 +8,12 @@ export const origin = process.env.E2E_SUPPORT_ORIGIN!
 export const managerOrigin = process.env.E2E_MANAGER_ORIGIN!
 export const employeeOrigin = process.env.E2E_EMPLOYEE_ORIGIN!
 export const emptyManagerOrigin = process.env.E2E_EMPTY_MANAGER_ORIGIN!
+export const clientOrigin = process.env.E2E_CLIENT_ORIGIN!
 const project = process.env.E2E_SUPPORT_PROJECT ?? ''
 const envFile = process.env.E2E_SUPPORT_ENV_FILE!
 export const database = process.env.E2E_SUPPORT_DB!
 if (!/^ntf42-e2e-[0-9a-f-]{36}$/.test(project) || !origin || !managerOrigin ||
-    !employeeOrigin || !emptyManagerOrigin || !database || !envFile) {
+    !employeeOrigin || !emptyManagerOrigin || !clientOrigin || !database || !envFile) {
   throw new Error('Run these tests with npm run test:e2e to provision an isolated stack')
 }
 
