@@ -1,9 +1,6 @@
-import { useEffect, useId, useState } from 'react'
-import type { FormEvent } from 'react'
 import type { GetAccessToken } from './auth'
 import SearchForm from './NoticeSearchForm'
 import ClientMatchSearch from './ClientMatchSearch'
-import type { GetAccessToken } from './auth'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useSearchParams } from 'react-router'
 import { isSearchTooShort, lifeYears, searchNotices, TOO_SHORT_MESSAGE } from './noticeApi'
@@ -50,8 +47,7 @@ type Loaded = { key: string; result: NoticeSearchResult }
  * its states "No results" (450:817), "Search too short" (450:1067) and "Search unavailable" (450:1317).
  * The filter sidebar, sort and pagination are not part of the NTF-44 MVP.
  */
-export default function NoticeSearchPage({ getAccessToken }: { getAccessToken?: GetAccessToken }) {
-function PublicNoticeSearch() {
+function PublicNoticeSearch({ getAccessToken }: { getAccessToken?: GetAccessToken }) {
   const [params, setParams] = useSearchParams()
   const name = (params.get('name') ?? '').trim()
   const [attempt, setAttempt] = useState(0)
@@ -135,13 +131,13 @@ function PublicNoticeSearch() {
 /** One search route: staff can compare synthetic clients or keep using NTF-44 public search. */
 export default function NoticeSearchPage({ staff = false, getAccessToken }: { staff?: boolean; getAccessToken?: GetAccessToken }) {
   const [params] = useSearchParams()
-  if (!staff) return <PublicNoticeSearch />
+  if (!staff) return <PublicNoticeSearch getAccessToken={getAccessToken} />
   const clients = params.get('mode') !== 'notices'
   return <div className="notice-search">
     <nav className="client-search-modes" aria-label="Search mode">
       <Link to="/search?mode=clients" aria-current={clients ? 'page' : undefined}>Search client records</Link>
       <Link to="/search?mode=notices" aria-current={!clients ? 'page' : undefined}>Search public obituary notices</Link>
     </nav>
-    {clients ? <ClientMatchSearch getAccessToken={getAccessToken} /> : <PublicNoticeSearch />}
+    {clients ? <ClientMatchSearch getAccessToken={getAccessToken} /> : <PublicNoticeSearch getAccessToken={getAccessToken} />}
   </div>
 }

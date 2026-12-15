@@ -108,12 +108,9 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         <Route path="investigations" element={<PlaceholderPage title="Investigations" />} />
         <Route path="investigations/matches/:id" element={<AssessMatchPage getAccessToken={clientAuth?.getAccessToken} />} />
         {/* NTF-44: employees search the same collected notices to start an investigation. */}
-        <Route path="search" element={<NoticeSearchPage getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="notices/:id" element={<NoticePage />} />
         <Route path="reports" element={<SearchReportPage getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="search" element={<NoticeSearchPage staff getAccessToken={clientAuth?.getAccessToken} />} />
-        <Route path="notices/:id" element={<NoticePage />} />
-        <Route path="reports" element={<PlaceholderPage title="Reports" />} />
         {/* NTF-48: employees set the daily time notices are collected, and see the recorded runs. */}
         <Route path="collection" element={<CollectionSchedulePage getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="statistics" element={<StatisticsPage user={user} getAccessToken={clientAuth?.getAccessToken} />} />
