@@ -18,6 +18,7 @@ export type CandidateMatch = {
   status: MatchStatus
   decidedAt: string | null
   decidedBy: string | null
+  decidedByName: string | null
   decisionReason: string | null
   client: { policyNumber: string; policyStatus: 'ACTIVE' | 'LAPSED' }
   notice: { id: number; newspaper: string; publishedOn: string; sourceUrl: string | null; noticeText: string }

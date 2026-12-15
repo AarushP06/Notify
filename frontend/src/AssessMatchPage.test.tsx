@@ -7,7 +7,7 @@ import type { CandidateMatch } from './matchApi'
 const id = '00000000-0000-0000-0000-000000004611'
 const match: CandidateMatch = {
   id, caseNumber: 1042, score: 94, strength: 'STRONG', status: 'PENDING',
-  decidedAt: null, decidedBy: null, decisionReason: null,
+  decidedAt: null, decidedBy: null, decidedByName: null, decisionReason: null,
   client: { policyNumber: 'L-48213', policyStatus: 'ACTIVE' },
   notice: { id: 12, newspaper: 'La Presse', publishedOn: '2026-10-24', sourceUrl: 'https://example.com', noticeText: 'Jean Tremblay died in Laval.' },
   comparedFields: [
@@ -123,5 +123,12 @@ describe('NTF-46 Assess match', () => {
     expect(screen.getByText('You marked this as the same person.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save decision' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Change decision' })).not.toBeInTheDocument()
+  })
+
+  it('shows the decision maker name instead of the auth subject', async () => {
+    renderPage({ ...match, status: 'CONFIRMED', decidedAt: '2026-12-14T12:00:00Z',
+      decidedBy: 'auth0|65a1f', decidedByName: 'Marie Dubois' })
+    expect(await screen.findByText(/Saved by Marie Dubois/)).toBeInTheDocument()
+    expect(screen.queryByText(/auth0\|65a1f/)).not.toBeInTheDocument()
   })
 })

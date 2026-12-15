@@ -65,7 +65,7 @@ function StatusLine({ match }: { match: CandidateMatch }) {
       <span className={`assess-status ${className}`}>{label}</span>
       <strong className={match.strength === 'WEAK' ? 'assess-score-weak' : undefined}>{match.score}% match confidence</strong>
       <span className="assess-status-note">{match.decidedAt
-        ? `Saved by ${match.decidedBy ?? 'a team member'} · ${longDate(match.decidedAt.slice(0, 10))}`
+        ? `Saved by ${match.decidedByName ?? 'a team member'} · ${longDate(match.decidedAt.slice(0, 10))}`
         : 'It becomes a confirmed match only after you save "Same person".'}</span>
     </div>
     {match.strength === 'WEAK' && <p className="assess-weak" role="note">

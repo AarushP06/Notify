@@ -2,9 +2,13 @@ package com.notify.match;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Set;
 import java.util.UUID;
+import com.notify.account.UserAccount;
+import com.notify.account.UserAccountRepository;
 import com.notify.notice.ObituaryNotice;
 import com.notify.notice.ObituaryNoticeRepository;
+import com.notify.security.Role;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,6 +43,7 @@ class MatchApiTests {
     @Autowired ClientRecordRepository clients;
     @Autowired CandidateMatchRepository matches;
     @Autowired MatchDecisionRepository history;
+    @Autowired UserAccountRepository accounts;
     @MockitoBean JwtDecoder jwtDecoder;
 
     @Test
@@ -95,12 +100,33 @@ class MatchApiTests {
                 .andExpect(jsonPath("$.status").value("DISMISSED"))
                 .andExpect(jsonPath("$.decisionReason").value("Different birth year"))
                 .andExpect(jsonPath("$.decidedBy").value("employee-123"))
+                .andExpect(jsonPath("$.decidedByName").value("employee-123"))
                 .andExpect(jsonPath("$.decidedAt").isNotEmpty());
         assertThat(history.countByMatch_Id(match.getId())).isEqualTo(1);
         mvc.perform(post(path(match) + "/decision").with(user("manager").roles("MANAGER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"decision\":\"SAME_PERSON\"}"))
                 .andExpect(status().isConflict());
+        assertThat(history.countByMatch_Id(match.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void decisionShowsAccountNameWhileKeepingAuthSubjectInHistory() throws Exception {
+        var subject = "auth0|" + UUID.randomUUID();
+        accounts.save(new UserAccount(UUID.randomUUID(), subject, "Marie Dubois",
+                UUID.randomUUID() + "@example.com", Role.EMPLOYEE, UserAccount.Language.EN,
+                Set.of(), Instant.now()));
+        var match = sample(94);
+        mvc.perform(post(path(match) + "/decision").with(user(subject).roles("EMPLOYEE"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"SAME_PERSON\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.decidedBy").value(subject))
+                .andExpect(jsonPath("$.decidedByName").value("Marie Dubois"));
+        mvc.perform(get(path(match)).with(user(subject).roles("EMPLOYEE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.decidedBy").value(subject))
+                .andExpect(jsonPath("$.decidedByName").value("Marie Dubois"));
         assertThat(history.countByMatch_Id(match.getId())).isEqualTo(1);
     }
 

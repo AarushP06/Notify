@@ -9,7 +9,7 @@ import com.notify.notice.ObituaryNotice;
 /** One response is enough to render the two comparison panels and decision state. */
 public record MatchResponse(UUID id, long caseNumber, int score, MatchStrength strength,
                             CandidateMatch.Status status, UUID assignedTo, Instant createdAt,
-                            Instant decidedAt, String decidedBy, String decisionReason,
+                            Instant decidedAt, String decidedBy, String decidedByName, String decisionReason,
                             ClientBlock client, NoticeBlock notice,
                             List<MatchComparisonService.ComparedField> comparedFields) {
     public record ClientBlock(UUID id, String policyNumber, String fullName, LocalDate birthDate,
@@ -20,12 +20,12 @@ public record MatchResponse(UUID id, long caseNumber, int score, MatchStrength s
                               String city, String spouseName, LocalDate deathDate, String newspaper,
                               LocalDate publishedOn, String sourceUrl, String noticeText) { }
 
-    static MatchResponse from(CandidateMatch match, MatchComparisonService comparison) {
+    static MatchResponse from(CandidateMatch match, MatchComparisonService comparison, String decidedByName) {
         ClientRecord client = match.getClient();
         ObituaryNotice notice = match.getNotice();
         return new MatchResponse(match.getId(), match.getCaseNumber(), match.getScore(),
                 MatchStrength.fromScore(match.getScore()), match.getStatus(), match.getAssignedTo(),
-                match.getCreatedAt(), match.getDecidedAt(), match.getDecidedBy(), match.getDecisionReason(),
+                match.getCreatedAt(), match.getDecidedAt(), match.getDecidedBy(), decidedByName, match.getDecisionReason(),
                 new ClientBlock(client.getId(), client.getPolicyNumber(), client.getFullName(),
                         client.getBirthDate(), client.getCity(), client.getSpouseName(),
                         client.getPolicyStatus(), client.getDateOfDeath()),
