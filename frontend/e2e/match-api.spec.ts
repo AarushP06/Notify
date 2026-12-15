@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { clientOrigin, database, employeeOrigin, managerOrigin, quoted, sql } from './stack'
+import { caseNumberFor, clientOrigin, database, employeeOrigin, managerOrigin, quoted, sql } from './stack'
 
 const reviewId = '00000000-0000-0000-0000-000000004611'
 const strongId = '00000000-0000-0000-0000-000000004612'
@@ -25,7 +25,7 @@ function newCandidate() {
     VALUES (${quoted(clientId)}, ${quoted(policy)}, 'Jean Tremblay', '1948-03-12',
       'Laval', 'Louise Tremblay', 'ACTIVE');
     INSERT INTO candidate_match(id, case_number, obituary_notice_id, client_record_id, score, status, created_at)
-    VALUES (${quoted(id)}, 9001, ${noticeId}, ${quoted(clientId)}, 41, 'PENDING', now());`)
+    VALUES (${quoted(id)}, ${caseNumberFor(id)}, ${noticeId}, ${quoted(clientId)}, 41, 'PENDING', now());`)
   return id
 }
 

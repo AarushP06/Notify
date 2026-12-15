@@ -9,11 +9,15 @@ export const managerOrigin = process.env.E2E_MANAGER_ORIGIN!
 export const employeeOrigin = process.env.E2E_EMPLOYEE_ORIGIN!
 export const emptyManagerOrigin = process.env.E2E_EMPTY_MANAGER_ORIGIN!
 export const clientOrigin = process.env.E2E_CLIENT_ORIGIN!
+/** NTF-57: Notify with real sign-in (fake Auth0), and the one password that fake accepts. */
+export const signInOrigin = process.env.E2E_SIGNIN_ORIGIN!
+export const signInPassword = process.env.E2E_SIGNIN_PASSWORD!
 const project = process.env.E2E_SUPPORT_PROJECT ?? ''
 const envFile = process.env.E2E_SUPPORT_ENV_FILE!
 export const database = process.env.E2E_SUPPORT_DB!
 if (!/^ntf42-e2e-[0-9a-f-]{36}$/.test(project) || !origin || !managerOrigin ||
-    !employeeOrigin || !emptyManagerOrigin || !clientOrigin || !database || !envFile) {
+    !employeeOrigin || !emptyManagerOrigin || !clientOrigin || !signInOrigin || !signInPassword ||
+    !database || !envFile) {
   throw new Error('Run these tests with npm run test:e2e to provision an isolated stack')
 }
 
@@ -27,3 +31,8 @@ export function sql(query: string) {
 }
 
 export function quoted(value: string) { return `'${value.replaceAll("'", "''")}'` }
+
+/** A stable, non-seed case number for a test-created UUID (within JavaScript's safe integer range). */
+export function caseNumberFor(id: string) {
+  return 1_000_000 + Number.parseInt(id.replaceAll('-', '').slice(0, 12), 16)
+}

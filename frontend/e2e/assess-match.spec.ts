@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { clientOrigin, employeeOrigin, managerOrigin, quoted, sql } from './stack'
+import { caseNumberFor, clientOrigin, employeeOrigin, managerOrigin, quoted, sql } from './stack'
 
 const reviewId = '00000000-0000-0000-0000-000000004611'
 const strongId = '00000000-0000-0000-0000-000000004612'
@@ -16,7 +16,7 @@ function weakCandidate() {
     VALUES (${quoted(clientId)}, ${quoted(`L-E2E-${id.slice(0, 8)}`)}, 'Lucien Gagnon',
       '1944-06-02', 'Montréal', 'LAPSED');
     INSERT INTO candidate_match(id, case_number, obituary_notice_id, client_record_id, score, status, created_at)
-    VALUES (${quoted(id)}, 1044, ${noticeId}, ${quoted(clientId)}, 41, 'PENDING', now());`)
+    VALUES (${quoted(id)}, ${caseNumberFor(id)}, ${noticeId}, ${quoted(clientId)}, 41, 'PENDING', now());`)
   return id
 }
 
@@ -29,7 +29,7 @@ function strongCandidate() {
     VALUES (${quoted(clientId)}, ${quoted(`L-E2E-${id.slice(0, 8)}`)}, 'Chantal Tremblay',
       '1955-05-08', 'Québec', 'Robert Roy', 'ACTIVE');
     INSERT INTO candidate_match(id, case_number, obituary_notice_id, client_record_id, score, status, created_at)
-    VALUES (${quoted(id)}, 1043, ${noticeId}, ${quoted(clientId)}, 96, 'PENDING', now());`)
+    VALUES (${quoted(id)}, ${caseNumberFor(id)}, ${noticeId}, ${quoted(clientId)}, 96, 'PENDING', now());`)
   return id
 }
 
