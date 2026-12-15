@@ -5,6 +5,7 @@ import AppShell from './AppShell'
 import CollectionSchedulePage from './CollectionSchedulePage'
 import NoticePage from './NoticePage'
 import InvestigationPage from './InvestigationPage'
+import TransfersPage from './TransfersPage'
 import NoticeSearchPage from './NoticeSearchPage'
 import PublicShell from './PublicShell'
 import SignInPage from './SignInPage'
@@ -50,18 +51,6 @@ export type ClientAuth = {
   signIn: (email: string, password: string) => Promise<string | null>
   /** NTF-16: ends the session and returns to `returnTo` (an app path, default "/"). */
   signOut: (returnTo?: string) => void
-}
-
-function TransfersPage() {
-  return (
-    <div className="page-stack">
-      <h1>Transfers</h1>
-      <div className="content-card">
-        <p>Coming soon</p>
-        <p><NavLink to="/transfers/destination">Set the transfer destination</NavLink></p>
-      </div>
-    </div>
-  )
 }
 
 function ManagerOnly({ user, redirectTo = '/access-denied' }: { user: User; redirectTo?: string }) {
@@ -123,7 +112,7 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         <Route path="support/new" element={<Navigate to="/access-denied" replace />} />
         <Route element={<ManagerOnly user={user} />}>
           <Route path="accounts" element={<AccountsPage getAccessToken={clientAuth?.getAccessToken} />} />
-          <Route path="transfers" element={<TransfersPage />} />
+          <Route path="transfers" element={<TransfersPage getAccessToken={clientAuth?.getAccessToken} />} />
           <Route path="transfers/destination" element={<TransferDestinationPage getAccessToken={clientAuth?.getAccessToken} />} />
         </Route>
         <Route path="access-denied" element={<MessagePage title="Access denied" message="You don't have permission to view this page." />} />

@@ -1,0 +1,16 @@
+/* NTF-38: transfer packages waiting for the manager's review. */
+.transfers-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.transfers-head h1 { margin: 0; }
+.transfers-head p { margin: 4px 0 0; color: #5c6678; font-size: 13px; }
+.transfers-destination { color: #1a1400; font-size: 13px; font-weight: 600; }
+.transfers-retry { align-self: flex-start; margin-top: 8px; padding: 8px 14px; border: 0; border-radius: 6px; background: var(--yellow); color: #1a1400; font-size: 13px; font-weight: 600; cursor: pointer; }
+.transfer-card { display: flex; flex-direction: column; gap: 8px; max-width: 720px; padding: 20px 24px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+.transfer-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.transfer-card-head h2 { margin: 0; color: #0f172b; font-size: 16px; font-weight: 600; }
+.transfer-status { padding: 2px 8px; border-radius: 999px; background: #fff4d6; color: #7a5a00; font-size: 12px; font-weight: 600; }
+.transfer-meta { margin: 0; color: #5c6678; font-size: 12px; }
+.transfer-details { display: grid; gap: 8px; margin: 0; }
+.transfer-details div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; font-size: 13px; }
+.transfer-details dt { color: #5c6678; font-weight: 600; }
+.transfer-details dd { margin: 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.transfer-evidence { margin: 0; padding-left: 18px; }
