@@ -9,9 +9,10 @@ function Fact({ label, value }: { label: string; value: string }) {
   return <div className="notice-fact"><dt>{label}</dt><dd>{value}</dd></div>
 }
 
-function NoticeView({ notice, searchedName }: { notice: NoticeDetails; searchedName: string | null }) {
+function NoticeView({ notice, searchedName, searchMode }: { notice: NoticeDetails; searchedName: string | null; searchMode: unknown }) {
   const firstName = notice.fullName.split(/\s+/)[0]
-  const searchLink = searchedName ? `/search?name=${encodeURIComponent(searchedName)}` : '/search'
+  const mode = searchMode === 'notices' || searchMode === 'clients' ? searchMode : null
+  const searchLink = searchedName ? `/search?name=${encodeURIComponent(searchedName)}${mode ? `&mode=${mode}` : ''}` : mode ? `/search?mode=${mode}` : '/search'
   return (
     <article className="notice-page">
       <section className="notice-hero" aria-labelledby="notice-name">
@@ -24,7 +25,7 @@ function NoticeView({ notice, searchedName }: { notice: NoticeDetails; searchedN
           <div className="notice-hero-body">
             <PortraitPlaceholder className="notice-hero-portrait" />
             <div className="notice-hero-text">
-              <p className="notice-pill">Public notice  ·  Published {longDate(notice.publishedOn)}</p>
+              <p className="notice-pill">{notice.noticeSource === 'DEVELOPMENT_FIXTURE' ? 'Fictional development obituary fixture' : 'Public notice'}  ·  Published {longDate(notice.publishedOn)}</p>
               <h1 id="notice-name">{notice.fullName}</h1>
               <p className="notice-hero-years">{lifeYears(notice)}</p>
               {notice.city && <p className="notice-hero-place">{notice.city}</p>}
@@ -69,6 +70,7 @@ type Loaded = { id: string; result: NoticeResult }
 export default function NoticePage() {
   const { id = '' } = useParams()
   const location = useLocation()
+  const searchMode = (location.state as { searchMode?: unknown } | null)?.searchMode
   const searchedName = (location.state as { searchedName?: unknown } | null)?.searchedName
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -84,7 +86,7 @@ export default function NoticePage() {
   const result = loaded?.id === `${attempt}:${id}` ? loaded.result : null
   if (!result) return <p className="notice-results-status" role="status">Loading notice…</p>
   if (result.kind === 'found') {
-    return <NoticeView notice={result.notice} searchedName={typeof searchedName === 'string' ? searchedName : null} />
+    return <NoticeView searchMode={searchMode} notice={result.notice} searchedName={typeof searchedName === 'string' ? searchedName : null} />
   }
   return (
     <div className="notice-search">

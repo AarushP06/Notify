@@ -110,7 +110,7 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         {/* NTF-40: close a case (an NTF-46 candidate match, by its ID). */}
         <Route path="investigations/:id" element={<InvestigationPage getAccessToken={clientAuth?.getAccessToken} />} />
         {/* NTF-44: employees search the same collected notices to start an investigation. */}
-        <Route path="search" element={<NoticeSearchPage />} />
+        <Route path="search" element={<NoticeSearchPage staff getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="notices/:id" element={<NoticePage />} />
         <Route path="reports" element={<PlaceholderPage title="Reports" />} />
         {/* NTF-48: employees set the daily time notices are collected, and see the recorded runs. */}

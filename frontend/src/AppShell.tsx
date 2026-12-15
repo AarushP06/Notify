@@ -12,6 +12,7 @@ import accountsIcon from './assets/icons/accounts.svg'
 import transfersIcon from './assets/icons/transfers.svg'
 import statisticsIcon from './assets/icons/statistics.svg'
 import supportIcon from './assets/icons/support.svg'
+import searchIcon from './assets/icons/search.svg'
 import signOutIcon from './assets/icons/sign-out.svg'
 
 const pageTitles: Record<string, string> = {
@@ -25,7 +26,7 @@ const pageTitles: Record<string, string> = {
   '/transfers': 'Transfers',
   '/transfers/destination': 'Transfers  /  Destination',
   '/support': 'Support',
-  '/search': 'Search notices',
+  '/search': 'Search records',
   '/access-denied': 'Access denied',
 }
 
@@ -88,6 +89,7 @@ function Sidebar({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
         <div className="nav-group">
           <div className="nav-heading">WORK</div>
           <NavigationItem label="Home" to="/" activeOnWorkload icon={user.role === 'MANAGER' ? homeManagerIcon : homeEmployeeIcon} />
+          <NavigationItem label="Search records" to="/search" icon={searchIcon} />
           <NavigationItem label="Investigations" to="/investigations" activeOnMatch icon={investigationsIcon} />
           <NavigationItem label="Reports" to="/reports" icon={reportsIcon} />
           <NavigationItem label="Collection" to="/collection" icon={collectionIcon} />

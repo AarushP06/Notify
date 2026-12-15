@@ -22,7 +22,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      additional_contexts:
+        maven-cache: ${MAVEN_CACHE_CONTEXT:-./notify-backend/.mvn/docker-cache}
       args:
+        MAVEN_OFFLINE: ${MAVEN_OFFLINE:-false}
         VITE_AUTH0_DOMAIN: ""
         VITE_AUTH0_CLIENT_ID: ""
         VITE_AUTH0_AUDIENCE: ""
@@ -52,16 +55,28 @@ services:
       - edge
       - notify
 
-  # NTF-29: employee route/access check against the same isolated database.
+  # NTF-29 workload access checks and NTF-45 matching share this employee service.
   app-employee:
     extends:
       service: app-manager
-    ports: !override
-      - "127.0.0.1:${E2E_EMPLOYEE_PORT:-8082}:8080"
+    # Only the HTTPS proxy publishes a port for the employee service.
+    ports: !reset []
     environment:
       NOTIFY_DEV_USER_NAME: E2E Employee
       NOTIFY_DEV_USER_ROLE: EMPLOYEE
 
+  proxy-employee:
+    extends:
+      file: compose.yaml
+      service: proxy
+    ports: !override
+      - "127.0.0.1:${E2E_EMPLOYEE_PORT:-8444}:443"
+    environment:
+      HTTPS_PORT: ${E2E_EMPLOYEE_PORT:-8444}
+      APP_UPSTREAM: app-employee:8080
+    depends_on:
+      app-employee:
+        condition: service_healthy
   # NTF-29: an otherwise identical manager using the empty statistics source.
   app-manager-empty:
     extends:
