@@ -117,8 +117,11 @@ function Sidebar({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
 export default function AppShell({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
   const { pathname } = useLocation()
   const [matchCaseNumber, setMatchCaseNumber] = useState<number | null>(null)
+  const caseTitle = matchCaseNumber === null ? '' : `Case #${matchCaseNumber}  /  `
   const title = pathname.startsWith('/investigations/matches/')
-    ? `Investigations  /  ${matchCaseNumber === null ? '' : `Case #${matchCaseNumber}  /  `}Assess match`
+    ? `Investigations  /  ${caseTitle}Assess match`
+    // NTF-40: the Close case page of one investigation.
+    : pathname.startsWith('/investigations/') ? `Investigations  /  ${caseTitle}Close case`
     : pageTitles[pathname] ?? (pathname.startsWith('/notices/') ? 'Notice' : 'Page not found')
   return (
     <div className="app-shell">
