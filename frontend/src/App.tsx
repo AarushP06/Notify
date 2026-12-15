@@ -5,6 +5,7 @@ import AppShell from './AppShell'
 import CollectionSchedulePage from './CollectionSchedulePage'
 import NoticePage from './NoticePage'
 import InvestigationPage from './InvestigationPage'
+import InvestigationsPage from './InvestigationsPage'
 import NoticeSearchPage from './NoticeSearchPage'
 import PublicShell from './PublicShell'
 import SignInPage from './SignInPage'
@@ -105,7 +106,8 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
       <Route path="sign-in" element={<Navigate to="/" replace />} />
       <Route element={<AppShell user={user} onSignOut={clientAuth ? () => clientAuth.signOut('/sign-in') : undefined} />}>
         <Route index element={<HomePage user={user} />} />
-        <Route path="investigations" element={<PlaceholderPage title="Investigations" />} />
+        {/* The list of cases; each row links to Assess match (NTF-46) and the case details (NTF-40). */}
+        <Route path="investigations" element={<InvestigationsPage getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="investigations/matches/:id" element={<AssessMatchPage getAccessToken={clientAuth?.getAccessToken} />} />
         {/* NTF-40: close a case (an NTF-46 candidate match, by its ID). */}
         <Route path="investigations/:id" element={<InvestigationPage getAccessToken={clientAuth?.getAccessToken} />} />
