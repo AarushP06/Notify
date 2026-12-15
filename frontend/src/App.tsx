@@ -1,7 +1,9 @@
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
 import SearchReportPage from './SearchReportPage'
 import AccountsPage from './AccountsPage'
+import AssessMatchPage from './AssessMatchPage'
 import AppShell from './AppShell'
+import CollectionSchedulePage from './CollectionSchedulePage'
 import NoticePage from './NoticePage'
 import NoticeSearchPage from './NoticeSearchPage'
 import PublicShell from './PublicShell'
@@ -88,7 +90,8 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
           {/* NTF-44: search collected notices by name, and open the full notice. */}
           <Route path="search" element={<NoticeSearchPage />} />
           <Route path="notices/:id" element={<NoticePage />} />
-          {['investigations', 'reports', 'statistics', 'support', 'accounts', 'transfers', 'transfers/destination'].map((path) =>
+          <Route path="investigations/matches/:id" element={<MessagePage title="Access denied" message="You don't have permission to view this page." />} />
+          {['investigations', 'reports', 'statistics', 'support', 'accounts', 'transfers', 'transfers/destination', 'collection'].map((path) =>
             <Route key={path} path={path} element={<Navigate to="/" replace />} />)}
           <Route path="*" element={<MessagePage title="Page not found" message="We couldn't find the page you're looking for." />} />
         </Route>
@@ -103,10 +106,16 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
       <Route element={<AppShell user={user} onSignOut={clientAuth ? () => clientAuth.signOut('/sign-in') : undefined} />}>
         <Route index element={<HomePage user={user} />} />
         <Route path="investigations" element={<PlaceholderPage title="Investigations" />} />
+        <Route path="investigations/matches/:id" element={<AssessMatchPage getAccessToken={clientAuth?.getAccessToken} />} />
         {/* NTF-44: employees search the same collected notices to start an investigation. */}
         <Route path="search" element={<NoticeSearchPage getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="notices/:id" element={<NoticePage />} />
         <Route path="reports" element={<SearchReportPage getAccessToken={clientAuth?.getAccessToken} />} />
+        <Route path="search" element={<NoticeSearchPage staff getAccessToken={clientAuth?.getAccessToken} />} />
+        <Route path="notices/:id" element={<NoticePage />} />
+        <Route path="reports" element={<PlaceholderPage title="Reports" />} />
+        {/* NTF-48: employees set the daily time notices are collected, and see the recorded runs. */}
+        <Route path="collection" element={<CollectionSchedulePage getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="statistics" element={<StatisticsPage user={user} getAccessToken={clientAuth?.getAccessToken} />} />
         <Route element={<ManagerOnly user={user} redirectTo="/statistics" />}>
           <Route path="workload" element={<TeamWorkloadPage getAccessToken={clientAuth?.getAccessToken} />} />

@@ -7,6 +7,7 @@ import java.util.List;
 public final class NoticeResponses {
 
     static final int EXCERPT_LENGTH = 220;
+    static final String DEVELOPMENT_NOTICE_PREFIX = "https://example.com/notify-dev/notices/";
 
     private NoticeResponses() {
     }
@@ -27,13 +28,18 @@ public final class NoticeResponses {
 
     /** The full notice. */
     public record NoticeDetails(long id, String fullName, Integer birthYear, LocalDate deathDate, String city,
-                         String newspaper, LocalDate publishedOn, String noticeText, String sourceUrl) {
+                         String newspaper, LocalDate publishedOn, String noticeText, String sourceUrl, String noticeSource) {
 
         static NoticeDetails from(ObituaryNotice notice) {
             return new NoticeDetails(notice.getId(), notice.getFullName(), notice.getBirthYear(),
                     notice.getDeathDate(), notice.getCity(), notice.getNewspaper(), notice.getPublishedOn(),
-                    notice.getNoticeText(), notice.getSourceUrl());
+                    notice.getNoticeText(), notice.getSourceUrl(), NoticeResponses.noticeSource(notice));
         }
+    }
+
+    static String noticeSource(ObituaryNotice notice) {
+        return notice.getSourceUrl() != null && notice.getSourceUrl().startsWith(DEVELOPMENT_NOTICE_PREFIX)
+                ? "DEVELOPMENT_FIXTURE" : "STORED_NOTICE";
     }
 
     /** The start of the notice, cut at a word, with "…" when shortened. */

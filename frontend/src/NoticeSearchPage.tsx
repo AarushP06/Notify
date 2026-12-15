@@ -1,6 +1,10 @@
 import { useEffect, useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { GetAccessToken } from './auth'
+import SearchForm from './NoticeSearchForm'
+import ClientMatchSearch from './ClientMatchSearch'
+import type { GetAccessToken } from './auth'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, useSearchParams } from 'react-router'
 import { isSearchTooShort, lifeYears, searchNotices, TOO_SHORT_MESSAGE } from './noticeApi'
 import type { NoticeSearchResult, NoticeSummary } from './noticeApi'
@@ -19,57 +23,17 @@ export function PortraitPlaceholder({ className }: { className: string }) {
   return <span className={className} aria-hidden="true"><span className="portrait-head" /><span className="portrait-body" /></span>
 }
 
-function SearchForm({ initial, autoFocus, error, onSearch }: {
-  initial: string
-  autoFocus: boolean
-  error: string | null
-  onSearch: (name: string) => void
-}) {
-  const inputId = useId()
-  const [draft, setDraft] = useState(initial)
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    onSearch(draft.trim())
-  }
-  return (
-    <form className="notice-search-form" role="search" onSubmit={submit}>
-      <label className="visually-hidden" htmlFor={inputId}>Name of the person</label>
-      <div className={`notice-search-input${error ? ' has-error' : ''}`}>
-        <input
-          id={inputId}
-          type="search"
-          name="name"
-          placeholder="Search by first or last name…"
-          autoComplete="off"
-          maxLength={100}
-          autoFocus={autoFocus}
-          value={draft}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${inputId}-error` : undefined}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <button type="submit" aria-label="Search">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true" focusable="false">
-            <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.8" />
-            <path d="m12.2 12.2 3.3 3.3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-        </button>
-      </div>
-      {error && <p className="notice-search-error" id={`${inputId}-error`} role="alert">{error}</p>}
-    </form>
-  )
-}
-
 function ResultCard({ notice, searchedName }: { notice: NoticeSummary; searchedName: string }) {
+  const [params] = useSearchParams()
   const meta = [lifeYears(notice), notice.city].filter(Boolean).join('  ·  ')
   return (
     <li className="notice-card">
       <div className="notice-card-text">
-        <h2><Link to={`/notices/${notice.id}`} state={{ searchedName }}>{notice.fullName}</Link></h2>
+        <h2><Link to={`/notices/${notice.id}`} state={{ searchedName, searchMode: params.get('mode') }}>{notice.fullName}</Link></h2>
         <p className="notice-card-meta">{meta}</p>
         <p className="notice-card-excerpt">{notice.excerpt}</p>
         <p className="notice-card-source">Published in <span className="notice-source-badge">{notice.newspaper}</span></p>
-        <Link className="notice-card-link" to={`/notices/${notice.id}`} state={{ searchedName }}
+        <Link className="notice-card-link" to={`/notices/${notice.id}`} state={{ searchedName, searchMode: params.get('mode') }}
           aria-label={`View notice for ${notice.fullName}`}>
           View notice <ArrowIcon direction="right" />
         </Link>
@@ -87,6 +51,7 @@ type Loaded = { key: string; result: NoticeSearchResult }
  * The filter sidebar, sort and pagination are not part of the NTF-44 MVP.
  */
 export default function NoticeSearchPage({ getAccessToken }: { getAccessToken?: GetAccessToken }) {
+function PublicNoticeSearch() {
   const [params, setParams] = useSearchParams()
   const name = (params.get('name') ?? '').trim()
   const [attempt, setAttempt] = useState(0)
@@ -111,12 +76,12 @@ export default function NoticeSearchPage({ getAccessToken }: { getAccessToken?: 
 
   function search(next: string) {
     setFocusSearch(false)
-    setParams(next ? { name: next } : {})
+    setParams(next ? { ...(params.get('mode') === 'notices' ? { mode: 'notices' } : {}), name: next } : params.get('mode') === 'notices' ? { mode: 'notices' } : {})
   }
 
   function clearSearch() {
     setFocusSearch(true)
-    setParams({})
+    setParams(params.get('mode') === 'notices' ? { mode: 'notices' } : {})
   }
 
   return (
@@ -165,4 +130,18 @@ export default function NoticeSearchPage({ getAccessToken }: { getAccessToken?: 
       </section>
     </div>
   )
+}
+
+/** One search route: staff can compare synthetic clients or keep using NTF-44 public search. */
+export default function NoticeSearchPage({ staff = false, getAccessToken }: { staff?: boolean; getAccessToken?: GetAccessToken }) {
+  const [params] = useSearchParams()
+  if (!staff) return <PublicNoticeSearch />
+  const clients = params.get('mode') !== 'notices'
+  return <div className="notice-search">
+    <nav className="client-search-modes" aria-label="Search mode">
+      <Link to="/search?mode=clients" aria-current={clients ? 'page' : undefined}>Search client records</Link>
+      <Link to="/search?mode=notices" aria-current={!clients ? 'page' : undefined}>Search public obituary notices</Link>
+    </nav>
+    {clients ? <ClientMatchSearch getAccessToken={getAccessToken} /> : <PublicNoticeSearch />}
+  </div>
 }

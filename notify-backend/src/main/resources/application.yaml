@@ -89,6 +89,10 @@ notify:
     sign-in:
       client-id: ${AUTH0_SIGNIN_CLIENT_ID:}
       client-secret: ${AUTH0_SIGNIN_CLIENT_SECRET:}
+      # E2E tests only: send sign-ins to the fake Auth0 of the test stack. Empty means https://{domain}.
+      # Must be https://, unless allow-insecure-base-url is true (the E2E stack only). Logs a warning when set.
+      base-url: ${AUTH0_SIGNIN_BASE_URL:}
+      allow-insecure-base-url: ${AUTH0_SIGNIN_ALLOW_INSECURE_BASE_URL:false}
   # NTF-57: wrong passwords allowed on POST /api/auth/sign-in per window, counted before Auth0 answers.
   # per-email-failures applies only without the confidential application (Auth0 sees the server's IP):
   # keep it below Auth0's brute-force threshold (10) so Auth0 never blocks an account everywhere.

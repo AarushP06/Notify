@@ -7,6 +7,8 @@ services:
         VITE_AUTH0_DOMAIN: ""
         VITE_AUTH0_CLIENT_ID: ""
         VITE_AUTH0_AUDIENCE: ""
+    ports:
+      - "127.0.0.1:${E2E_CLIENT_PORT:-8084}:8080"
     environment:
       SPRING_PROFILES_ACTIVE: dev
       NOTIFY_DEV_USER_NAME: auth0|ntf42-e2e
@@ -20,7 +22,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      additional_contexts:
+        maven-cache: ${MAVEN_CACHE_CONTEXT:-./notify-backend/.mvn/docker-cache}
       args:
+        MAVEN_OFFLINE: ${MAVEN_OFFLINE:-false}
         VITE_AUTH0_DOMAIN: ""
         VITE_AUTH0_CLIENT_ID: ""
         VITE_AUTH0_AUDIENCE: ""
@@ -50,16 +55,28 @@ services:
       - edge
       - notify
 
-  # NTF-29: employee route/access check against the same isolated database.
+  # NTF-29 workload access checks and NTF-45 matching share this employee service.
   app-employee:
     extends:
       service: app-manager
-    ports: !override
-      - "127.0.0.1:${E2E_EMPLOYEE_PORT:-8082}:8080"
+    # Only the HTTPS proxy publishes a port for the employee service.
+    ports: !reset []
     environment:
       NOTIFY_DEV_USER_NAME: E2E Employee
       NOTIFY_DEV_USER_ROLE: EMPLOYEE
 
+  proxy-employee:
+    extends:
+      file: compose.yaml
+      service: proxy
+    ports: !override
+      - "127.0.0.1:${E2E_EMPLOYEE_PORT:-8444}:443"
+    environment:
+      HTTPS_PORT: ${E2E_EMPLOYEE_PORT:-8444}
+      APP_UPSTREAM: app-employee:8080
+    depends_on:
+      app-employee:
+        condition: service_healthy
   # NTF-29: an otherwise identical manager using the empty statistics source.
   app-manager-empty:
     extends:
@@ -69,6 +86,56 @@ services:
     environment:
       NOTIFY_DEV_USER_NAME: E2E Empty Manager
       NOTIFY_STATISTICS_SOURCE: empty
+
+  # NTF-57: a fake Auth0 token endpoint, so sign-in runs for real without the Auth0 tenant.
+  fake-auth0:
+    image: node:24-alpine
+    command: ["node", "/fake-auth0/fake-auth0.ts"]
+    volumes:
+      - type: bind
+        source: ./frontend/e2e/fake-auth0.ts
+        target: /fake-auth0/fake-auth0.ts
+        read_only: true
+    environment:
+      FAKE_AUTH0_ISSUER: https://fake-auth0.e2e.test/
+      FAKE_AUTH0_AUDIENCE: https://api.notify.e2e.test
+      FAKE_AUTH0_CLIENT_ID: e2e-spa-client
+      FAKE_AUTH0_PASSWORD: ${E2E_SIGNIN_PASSWORD:?Set E2E_SIGNIN_PASSWORD}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - notify
+
+  # NTF-57: Notify built with sign-in configured (no development user): the real sign-in page and JWT checks.
+  app-signin:
+    extends:
+      service: app-manager
+    build:
+      args:
+        VITE_AUTH0_DOMAIN: fake-auth0.e2e.test
+        VITE_AUTH0_CLIENT_ID: e2e-spa-client
+        VITE_AUTH0_AUDIENCE: https://api.notify.e2e.test
+    ports: !override
+      - "127.0.0.1:${E2E_SIGNIN_PORT:-8084}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: e2e-signin
+      AUTH0_DOMAIN: fake-auth0.e2e.test
+      AUTH0_CLIENT_ID: e2e-spa-client
+      AUTH0_AUDIENCE: https://api.notify.e2e.test
+      AUTH0_ISSUER_URI: https://fake-auth0.e2e.test/
+      AUTH0_SIGNIN_BASE_URL: http://fake-auth0:8080
+      # Test stack only: the fake Auth0 is plain http on the internal network.
+      AUTH0_SIGNIN_ALLOW_INSECURE_BASE_URL: "true"
+      # With a JWK set URI, Spring checks the issuer without fetching Auth0's discovery document.
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://fake-auth0:8080/.well-known/jwks.json
+    depends_on:
+      app:
+        condition: service_healthy
+      fake-auth0:
+        condition: service_healthy
 
   db:
     environment:

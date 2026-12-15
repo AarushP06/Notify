@@ -29,6 +29,12 @@ public class ObituaryNotice {
     @Column(name = "birth_year", updatable = false)
     private Integer birthYear;
 
+    @Column(name = "birth_date", updatable = false)
+    private LocalDate birthDate;
+
+    @Column(name = "spouse_name", length = 200, updatable = false)
+    private String spouseName;
+
     @Column(name = "death_date", nullable = false, updatable = false)
     private LocalDate deathDate;
 
@@ -50,20 +56,46 @@ public class ObituaryNotice {
     @Column(name = "collected_at", nullable = false, updatable = false)
     private Instant collectedAt;
 
+    /** NTF-48: the source the notice was collected from; null for notices added another way. */
+    @Column(name = "source_id", updatable = false)
+    private Long sourceId;
+
+    /** NTF-48: the collection run that collected the notice; null for notices added another way. */
+    @Column(name = "collection_run_id", updatable = false)
+    private Long collectionRunId;
+
     protected ObituaryNotice() {
     }
 
     public ObituaryNotice(String fullName, Integer birthYear, LocalDate deathDate, String city, String newspaper,
                           LocalDate publishedOn, String noticeText, String sourceUrl, Instant collectedAt) {
+        this(fullName, birthYear, null, deathDate, city, null, newspaper, publishedOn,
+                noticeText, sourceUrl, collectedAt);
+    }
+
+    public ObituaryNotice(String fullName, Integer birthYear, LocalDate birthDate, LocalDate deathDate,
+                          String city, String spouseName, String newspaper, LocalDate publishedOn,
+                          String noticeText, String sourceUrl, Instant collectedAt) {
         this.fullName = fullName;
         this.birthYear = birthYear;
+        this.birthDate = birthDate;
         this.deathDate = deathDate;
         this.city = city;
+        this.spouseName = spouseName;
         this.newspaper = newspaper;
         this.publishedOn = publishedOn;
         this.noticeText = noticeText;
         this.sourceUrl = sourceUrl;
         this.collectedAt = collectedAt;
+    }
+
+    /** NTF-48: a notice collected from an obituary source. */
+    public ObituaryNotice(String fullName, Integer birthYear, LocalDate deathDate, String city, String newspaper,
+                          LocalDate publishedOn, String noticeText, String sourceUrl, Instant collectedAt,
+                          Long sourceId, Long collectionRunId) {
+        this(fullName, birthYear, deathDate, city, newspaper, publishedOn, noticeText, sourceUrl, collectedAt);
+        this.sourceId = sourceId;
+        this.collectionRunId = collectionRunId;
     }
 
     public Long getId() {
@@ -80,6 +112,14 @@ public class ObituaryNotice {
 
     public Integer getBirthYear() {
         return birthYear;
+    }
+
+    public LocalDate getBirthDate() {
+        return birthDate;
+    }
+
+    public String getSpouseName() {
+        return spouseName;
     }
 
     public LocalDate getDeathDate() {
@@ -108,5 +148,13 @@ public class ObituaryNotice {
 
     public Instant getCollectedAt() {
         return collectedAt;
+    }
+
+    public Long getSourceId() {
+        return sourceId;
+    }
+
+    public Long getCollectionRunId() {
+        return collectionRunId;
     }
 }
