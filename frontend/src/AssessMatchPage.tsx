@@ -19,10 +19,16 @@ const results: Record<ComparisonResult, { label: string; icon: string }> = {
   NO_INFORMATION: { label: 'No information', icon: '◷' },
 }
 const choices: { value: MatchDecision; title: string; detail: string }[] = [
-  { value: 'SAME_PERSON', title: 'Same person', detail: 'Confirms the match and opens the client profile.' },
-  { value: 'DIFFERENT_PERSON', title: 'Different person', detail: 'Rejects this possible match and removes it from the list.' },
+  { value: 'SAME_PERSON', title: 'Same person', detail: 'Confirms this match. The client record is unchanged.' },
+  { value: 'DIFFERENT_PERSON', title: 'Different person', detail: 'Dismisses this possible match. The client record is unchanged.' },
   { value: 'NOT_SURE', title: 'Not sure yet', detail: 'Leaves the review pending. Add evidence and come back.' },
 ]
+
+function decisionDate(instant: string) {
+  return new Date(instant).toLocaleDateString('en-CA', {
+    year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Toronto',
+  })
+}
 
 function ComparisonCard({ kind, match }: { kind: 'client' | 'notice'; match: CandidateMatch }) {
   const notice = kind === 'notice'
@@ -65,7 +71,7 @@ function StatusLine({ match }: { match: CandidateMatch }) {
       <span className={`assess-status ${className}`}>{label}</span>
       <strong className={match.strength === 'WEAK' ? 'assess-score-weak' : undefined}>{match.score}% match confidence</strong>
       <span className="assess-status-note">{match.decidedAt
-        ? `Saved by ${match.decidedByName ?? 'a team member'} · ${longDate(match.decidedAt.slice(0, 10))}`
+        ? `Saved by ${match.decidedByName ?? 'a team member'} · ${decisionDate(match.decidedAt)}`
         : 'It becomes a confirmed match only after you save "Same person".'}</span>
     </div>
     {match.strength === 'WEAK' && <p className="assess-weak" role="note">
@@ -80,8 +86,8 @@ function SavedDecision({ match, onChange }: { match: CandidateMatch; onChange: (
   return <section className="assess-decision assess-card" aria-label="Decision saved">
     <h2>Decision saved</h2>
     <div className="assess-saved-body">
-      <div><strong>{confirmed ? 'You marked this as the same person.'
-        : dismissed ? 'You marked this as a different person.' : 'You marked this as not sure yet.'}</strong>
+      <div><strong>{confirmed ? 'Marked as the same person.'
+        : dismissed ? 'Marked as a different person.' : 'Marked as not sure yet.'}</strong>
         <p>{confirmed ? `Case #${match.caseNumber} is now a confirmed match.`
           : dismissed ? 'The possible match was rejected. The client record is unchanged.'
             : 'The review stays pending. Add evidence, then come back to decide.'}</p>

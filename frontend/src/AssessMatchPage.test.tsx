@@ -83,7 +83,7 @@ describe('NTF-46 Assess match', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Different person/ }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Reason (optional)' }), { target: { value: 'Different birth date' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save decision' }))
-    expect(await screen.findByText('You marked this as a different person.')).toBeInTheDocument()
+    expect(await screen.findByText('Marked as a different person.')).toBeInTheDocument()
     expect(screen.getByText('Dismissed')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save decision' })).not.toBeInTheDocument()
     const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST')
@@ -111,7 +111,7 @@ describe('NTF-46 Assess match', () => {
     const pending = { ...match, decidedAt: '2026-12-14T12:00:00Z', decidedBy: 'Marie Dubois' }
     renderPage(pending)
     expect(await screen.findByText('Review pending')).toBeInTheDocument()
-    expect(screen.getByText('You marked this as not sure yet.')).toBeInTheDocument()
+    expect(screen.getByText('Marked as not sure yet.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change decision' }))
     expect(screen.getByRole('button', { name: 'Save decision' })).toBeDisabled()
     await waitFor(() => expect(screen.getByRole('radio', { name: /Same person/ })).toBeInTheDocument())
@@ -120,7 +120,7 @@ describe('NTF-46 Assess match', () => {
   it('shows a confirmed match with the decision locked', async () => {
     renderPage({ ...match, status: 'CONFIRMED', decidedAt: '2026-12-14T12:00:00Z', decidedBy: 'Marie Dubois' })
     expect(await screen.findByText('Confirmed match')).toBeInTheDocument()
-    expect(screen.getByText('You marked this as the same person.')).toBeInTheDocument()
+    expect(screen.getByText('Marked as the same person.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save decision' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Change decision' })).not.toBeInTheDocument()
   })
@@ -130,5 +130,17 @@ describe('NTF-46 Assess match', () => {
       decidedBy: 'auth0|65a1f', decidedByName: 'Marie Dubois' })
     expect(await screen.findByText(/Saved by Marie Dubois/)).toBeInTheDocument()
     expect(screen.queryByText(/auth0\|65a1f/)).not.toBeInTheDocument()
+  })
+
+  it('shows the decision date in Montréal time', async () => {
+    renderPage({ ...match, status: 'CONFIRMED', decidedAt: '2026-12-15T01:00:00Z',
+      decidedBy: 'auth0|65a1f', decidedByName: 'Marie Dubois' })
+    expect(await screen.findByText('Saved by Marie Dubois · December 14, 2026')).toBeInTheDocument()
+  })
+
+  it('describes only the effects that are available', async () => {
+    renderPage()
+    expect(await screen.findByText('Confirms this match. The client record is unchanged.')).toBeInTheDocument()
+    expect(screen.getByText('Dismisses this possible match. The client record is unchanged.')).toBeInTheDocument()
   })
 })

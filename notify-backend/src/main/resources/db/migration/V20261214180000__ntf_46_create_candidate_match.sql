@@ -32,9 +32,9 @@ CREATE TABLE candidate_match (
     decision_reason VARCHAR(500),
     CONSTRAINT ck_candidate_match_score CHECK (score BETWEEN 0 AND 100),
     CONSTRAINT ck_candidate_match_status CHECK (status IN ('PENDING', 'CONFIRMED', 'DISMISSED')),
-    CONSTRAINT uk_candidate_match_pair UNIQUE (obituary_notice_id, client_record_id)
+    CONSTRAINT uk_candidate_match_pair UNIQUE (obituary_notice_id, client_record_id),
+    CONSTRAINT uk_candidate_match_case_number UNIQUE (case_number)
 );
-CREATE INDEX ix_candidate_match_case_number ON candidate_match(case_number);
 
 -- Append-only history belongs to the match, whereas activity_log belongs to an account.
 -- In particular, repeated NOT_SURE decisions can be retained while status stays PENDING.

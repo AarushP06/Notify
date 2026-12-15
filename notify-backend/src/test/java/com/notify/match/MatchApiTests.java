@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import com.notify.account.UserAccount;
 import com.notify.account.UserAccountRepository;
 import com.notify.notice.ObituaryNotice;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -23,6 +25,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -34,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Testcontainers
 class MatchApiTests {
+    private static final AtomicLong NEXT_CASE_NUMBER = new AtomicLong(1042);
     @Container
     @ServiceConnection
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
@@ -52,7 +56,7 @@ class MatchApiTests {
         for (String role : new String[]{"EMPLOYEE", "MANAGER"}) {
             mvc.perform(get(path(match)).with(user("reviewer").roles(role)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.caseNumber").value(1042))
+                    .andExpect(jsonPath("$.caseNumber").value(match.getCaseNumber()))
                     .andExpect(jsonPath("$.score").value(94))
                     .andExpect(jsonPath("$.strength").value("STRONG"))
                     .andExpect(jsonPath("$.status").value("PENDING"))
@@ -161,6 +165,16 @@ class MatchApiTests {
         assertThat(matches.findById(match.getId()).orElseThrow().getStatus()).isEqualTo(CandidateMatch.Status.PENDING);
     }
 
+    @Test
+    void caseNumberMustBeUnique() {
+        var first = sample(94);
+        var second = sample(60);
+        var duplicate = new CandidateMatch(UUID.randomUUID(), first.getCaseNumber(),
+                second.getNotice(), second.getClient(), 60, null, Instant.now());
+        assertThatThrownBy(() -> matches.saveAndFlush(duplicate))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
     private CandidateMatch sample(int score) {
         var notice = notices.save(new ObituaryNotice("Jean Tremblay", 1948, LocalDate.parse("1948-03-12"),
                 LocalDate.parse("2026-10-21"), "Laval", "Louise Gagnon", "La Presse",
@@ -169,7 +183,8 @@ class MatchApiTests {
                 "L-" + UUID.randomUUID().toString().substring(0, 8), "Jean Tremblay",
                 LocalDate.parse("1948-03-12"), "Laval", "Louise Tremblay",
                 ClientRecord.PolicyStatus.ACTIVE, null));
-        return matches.save(new CandidateMatch(UUID.randomUUID(), 1042, notice, client, score, null, Instant.now()));
+        return matches.save(new CandidateMatch(UUID.randomUUID(), NEXT_CASE_NUMBER.getAndIncrement(),
+                notice, client, score, null, Instant.now()));
     }
 
     private String path(CandidateMatch match) {
