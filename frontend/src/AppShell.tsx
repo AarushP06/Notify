@@ -90,7 +90,6 @@ function Sidebar({ user, onSignOut }: { user: User; onSignOut?: () => void }) {
           <div className="nav-heading">WORK</div>
           <NavigationItem label="Home" to="/" activeOnWorkload icon={user.role === 'MANAGER' ? homeManagerIcon : homeEmployeeIcon} />
           <NavigationItem label="Search records" to="/search" icon={searchIcon} />
-          <NavigationItem label="Investigations" to="/investigations" icon={investigationsIcon} />
           <NavigationItem label="Investigations" to="/investigations" activeOnMatch icon={investigationsIcon} />
           <NavigationItem label="Reports" to="/reports" icon={reportsIcon} />
           <NavigationItem label="Collection" to="/collection" icon={collectionIcon} />

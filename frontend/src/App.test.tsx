@@ -32,6 +32,20 @@ function mockGuestApi() {
 beforeEach(() => window.history.replaceState({}, '', '/'))
 
 describe('NTF-11 app shell', () => {
+  it.each([
+    ['EMPLOYEE', '/investigations'],
+    ['MANAGER', '/investigations'],
+    ['EMPLOYEE', '/investigations/matches/00000000-0000-0000-0000-000000004612'],
+    ['MANAGER', '/investigations/matches/00000000-0000-0000-0000-000000004612'],
+  ] as const)('shows one active Investigations link for %s at %s', async (role, path) => {
+    window.history.replaceState({}, '', path)
+    mockApi(role)
+    render(<App />)
+    const navigation = within(await screen.findByRole('navigation', { name: 'Main navigation' }))
+    expect(navigation.getAllByRole('link', { name: /^Investigations$/ })).toHaveLength(1)
+    expect(navigation.getByRole('link', { name: /^Investigations$/ })).toHaveClass('active')
+  })
+
   it('sends an employee from workload to statistics', async () => {
     window.history.replaceState({}, '', '/workload')
     const fetch = mockApi('EMPLOYEE')
