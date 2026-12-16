@@ -137,12 +137,18 @@ public class TransferPackageService {
         match.getClient().clearRecordedDeath(transfer.getClientDateOfDeath());
 
         notifications.send(transfer.getRequestedBy(), StaffNotification.Kind.TRANSFER_REJECTED,
-                "Your transfer for case #%d (%s) was rejected by %s: %s. The investigation is open again."
-                        .formatted(transfer.getCaseNumber(), transfer.getClientFullName(), nameOf(manager), text),
+                "Your transfer for case #%d (%s) was rejected by %s: %s The investigation is open again."
+                        .formatted(transfer.getCaseNumber(), transfer.getClientFullName(), nameOf(manager),
+                                sentence(text)),
                 "/investigations/" + transfer.getCaseId());
         // IDs only: the reason can name the client, so it stays out of the application log.
         log.info("Transfer package {} for case {} rejected by {}; case reopened", id, transfer.getCaseNumber(), manager);
         return transfer;
+    }
+
+    /** The reason as a sentence: one final period, never two. */
+    static String sentence(String text) {
+        return text.matches("(?s).*[.!?]$") ? text : text + ".";
     }
 
     private String nameOf(String subject) {

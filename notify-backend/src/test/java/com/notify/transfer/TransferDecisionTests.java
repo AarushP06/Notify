@@ -199,7 +199,14 @@ class TransferDecisionTests {
         mockMvc.perform(get("/api/notifications").with(employee))
                 .andExpect(jsonPath("$[0].kind").value("TRANSFER_REJECTED"))
                 .andExpect(jsonPath("$[0].message").value(containsString(reason)))
-                .andExpect(jsonPath("$[0].message").value(containsString("The investigation is open again.")));
+                .andExpect(jsonPath("$[0].message").value(containsString("policy. The investigation is open again.")));
+    }
+
+    @Test
+    void theReasonEndsTheSentenceWithOnePeriod() {
+        assertThat(TransferPackageService.sentence("Wrong person")).isEqualTo("Wrong person.");
+        assertThat(TransferPackageService.sentence("Wrong person.")).isEqualTo("Wrong person.");
+        assertThat(TransferPackageService.sentence("Wrong person?")).isEqualTo("Wrong person?");
     }
 
     @Test
