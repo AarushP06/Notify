@@ -50,8 +50,10 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/auth/sign-in").permitAll()
                         .requestMatchers("/api/clients/me", "/api/clients/me/**").hasRole(Role.CLIENT.name())
                         .requestMatchers(HttpMethod.POST, "/api/support-tickets").hasRole(Role.CLIENT.name())
-                        .requestMatchers(HttpMethod.GET, "/api/support-tickets").hasRole(Role.MANAGER.name())
-                        .requestMatchers(HttpMethod.POST, "/api/support-tickets/*/replies")
+                        // NTF-43: managers list, read, answer and close tickets.
+                        .requestMatchers(HttpMethod.GET, "/api/support-tickets", "/api/support-tickets/*")
+                        .hasRole(Role.MANAGER.name())
+                        .requestMatchers(HttpMethod.POST, "/api/support-tickets/*/replies", "/api/support-tickets/*/close")
                         .hasRole(Role.MANAGER.name())
                         .requestMatchers(HttpMethod.GET, "/api/workload").hasRole(Role.MANAGER.name())
                         .requestMatchers("/api/matches/*", "/api/matches/*/decision")

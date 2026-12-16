@@ -107,7 +107,9 @@ describe('NTF-11 app shell', () => {
   })
 
   it.each(['guest', 'client'] as const)('redirects a %s from staff routes to Obituaries', async (visitor) => {
-    for (const path of ['/investigations', '/reports', '/statistics', '/support', '/accounts', '/transfers']) {
+    // NTF-43: a client's /support opens their own support tickets instead (see SupportInboxRouting.test.tsx).
+    const paths = ['/investigations', '/reports', '/statistics', '/accounts', '/transfers']
+    for (const path of visitor === 'guest' ? [...paths, '/support'] : paths) {
       window.history.replaceState({}, '', path)
       if (visitor === 'client') mockApi('CLIENT')
       else mockGuestApi()

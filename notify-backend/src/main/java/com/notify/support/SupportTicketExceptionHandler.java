@@ -12,7 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = SupportTicketController.class)
+@RestControllerAdvice(assignableTypes = {SupportTicketController.class, ClientSupportTicketController.class})
 class SupportTicketExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail invalid(MethodArgumentNotValidException exception) {
@@ -28,6 +28,16 @@ class SupportTicketExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ProblemDetail unreadable() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Enter a subject and description.");
+    }
+
+    @ExceptionHandler(SupportTicketNotFoundException.class)
+    ProblemDetail notFound() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "This support ticket does not exist.");
+    }
+
+    @ExceptionHandler(SupportTicketStateException.class)
+    ProblemDetail wrongState(SupportTicketStateException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
     }
 
     @ExceptionHandler(SupportTicketService.ClientAccountRequiredException.class)
