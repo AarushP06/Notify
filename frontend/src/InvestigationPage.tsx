@@ -16,6 +16,8 @@ type Investigation = {
   closingNote: string | null
   closedByName: string | null
   closedAt: string | null
+  /** NTF-38: the case's transfer package, once prepared. */
+  transfer: { id: number; status: string; requestedAt: string } | null
 }
 
 type EvidenceItem = { id: number; kind: 'NOTE' | 'LINK'; content: string; label: string | null;
@@ -63,7 +65,18 @@ function readInvestigation(value: unknown): Investigation | null {
     closingNote: typeof data.closingNote === 'string' ? data.closingNote : null,
     closedByName: typeof data.closedByName === 'string' ? data.closedByName : null,
     closedAt: typeof data.closedAt === 'string' ? data.closedAt : null,
+    transfer: readTransfer(data.transfer),
   }
+}
+
+function readTransfer(value: unknown): Investigation['transfer'] {
+  if (!isRecord(value) || typeof value.id !== 'number' || typeof value.status !== 'string' ||
+    typeof value.requestedAt !== 'string') return null
+  return { id: value.id, status: value.status, requestedAt: value.requestedAt }
+}
+
+function formatDate(instant: string) {
+  return new Date(instant).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
 function readDetail(value: unknown, fallback: string) {
@@ -100,6 +113,8 @@ export default function InvestigationPage({ getAccessToken }: { getAccessToken?:
   const [note, setNote] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [closing, setClosing] = useState(false)
+  const [transferError, setTransferError] = useState<string | null>(null)
+  const [preparing, setPreparing] = useState(false)
   const [evidence, setEvidence] = useState<EvidenceItem[]>([])
   const [history, setHistory] = useState<HistoryItem[]>([])
   const [relatedLoad, setRelatedLoad] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -225,6 +240,30 @@ export default function InvestigationPage({ getAccessToken }: { getAccessToken?:
       setClosing(false)
     }
   }
+
+  // NTF-38 (US-04.1): prepare the transfer package for the manager's review.
+  async function prepareTransfer() {
+    if (preparing) return
+    setPreparing(true)
+    setTransferError(null)
+    try {
+      const response = await api(`/api/investigations/${encodeURIComponent(id)}/transfer`, { method: 'POST' })
+      const body: unknown = await response.json().catch(() => null)
+      const transfer = response.ok ? readTransfer(body) : null
+      if (transfer) {
+        setInvestigation((current) => current && { ...current, transfer })
+        return
+      }
+      // Scenario 2 and the other refusals: no package was created.
+      setTransferError(readDetail(body, 'The transfer could not be prepared. Please try again.'))
+    } catch {
+      setTransferError('The transfer could not be prepared. Please check your connection and try again.')
+    } finally {
+      setPreparing(false)
+    }
+  }
+
+  const closedAsDeathConfirmed = investigation?.status === 'CLOSED' && investigation.outcome === 'DEATH_CONFIRMED'
 
   return (
     <div className="investigation-page">
@@ -377,6 +416,28 @@ export default function InvestigationPage({ getAccessToken }: { getAccessToken?:
               </div>
             </form>
           )}
+
+          <section className="investigation-card" aria-labelledby={`${formId}-transfer`}>
+            <h2 id={`${formId}-transfer`}>Transfer</h2>
+            {investigation.transfer ? (
+              <p className="investigation-closed" role="status">
+                Transfer package sent to a manager for review on {formatDate(investigation.transfer.requestedAt)}.
+              </p>
+            ) : closedAsDeathConfirmed ? (
+              <>
+                <p>Prepare the transfer package with the client details, the evidence and the obituary notice. A manager reviews it before it is sent.</p>
+                {transferError && <p className="investigation-error" role="alert">{transferError}</p>}
+                <div className="investigation-actions">
+                  <button className="investigation-primary" type="button" disabled={preparing}
+                    onClick={() => void prepareTransfer()}>
+                    {preparing ? 'Preparing…' : 'Prepare transfer'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="investigation-hint">The death must be confirmed before a transfer can be prepared.</p>
+            )}
+          </section>
         </>
       )}
     </div>

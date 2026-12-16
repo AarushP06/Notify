@@ -24,10 +24,13 @@ const closedCase = {
   client: { ...openCase.client, dateOfDeath: '2026-10-18', confirmedDeceased: true },
 }
 
-function mockApi(current: Response, close?: Response) {
+function mockApi(current: Response, close?: Response, transfer?: Response) {
   const fetch = vi.fn((url: string, init?: RequestInit) => {
     if (url === `/api/investigations/${ID}` && !init?.method) return Promise.resolve(current)
     if (url === `/api/investigations/${ID}/close` && init?.method === 'POST' && close) return Promise.resolve(close)
+    if (url === `/api/investigations/${ID}/transfer` && init?.method === 'POST' && transfer) {
+      return Promise.resolve(transfer)
+    }
     if (url === `/api/investigations/${ID}/evidence` && !init?.method) return Promise.resolve(json(200, []))
     if (url === `/api/investigations/${ID}/history`) return Promise.resolve(json(200, []))
     return Promise.reject(new Error(`Unexpected request ${url}`))
@@ -122,6 +125,49 @@ describe('Scenario 2: no evidence', () => {
     expect(screen.getByText('In review')).toBeInTheDocument()
     // The entries are kept so the employee can retry after adding evidence.
     expect(screen.getByLabelText('Closing note')).toHaveValue('The obituary matches.')
+  })
+})
+
+describe('NTF-38: prepare a death transfer', () => {
+  const prepared = { id: 7, caseId: ID, caseNumber: 1043, status: 'PENDING_APPROVAL', requestedAt: '2026-12-15T16:00:00Z' }
+
+  it('prepares the package for a case closed as death confirmed', async () => {
+    const fetch = mockApi(json(200, closedCase), undefined, json(201, prepared))
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Prepare transfer' }))
+
+    expect(await screen.findByText(/Transfer package sent to a manager for review on/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Prepare transfer' })).not.toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith(`/api/investigations/${ID}/transfer`, expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('shows the refusal and keeps the button', async () => {
+    mockApi(json(200, closedCase), undefined, json(409, {
+      detail: 'A transfer package was already prepared for this case.', code: 'ALREADY_PREPARED',
+    }))
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Prepare transfer' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('A transfer package was already prepared for this case.')
+    expect(screen.getByRole('button', { name: 'Prepare transfer' })).toBeEnabled()
+  })
+
+  it('shows a package that was already prepared', async () => {
+    mockApi(json(200, { ...closedCase, transfer: prepared }))
+    renderPage()
+
+    expect(await screen.findByText(/Transfer package sent to a manager for review on/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Prepare transfer' })).not.toBeInTheDocument()
+  })
+
+  it('explains that the death must be confirmed first (Scenario 2)', async () => {
+    mockApi(json(200, openCase))
+    renderPage()
+
+    expect(await screen.findByText('The death must be confirmed before a transfer can be prepared.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Prepare transfer' })).not.toBeInTheDocument()
   })
 })
 

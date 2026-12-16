@@ -10,5 +10,9 @@ public interface EvidenceCheckRepository extends JpaRepository<EvidenceCheck, Lo
 
     long countByCaseId(UUID caseId);
 
+    /** NTF-38: a case's evidence in the order it was added, for its transfer package. */
+    List<EvidenceCheck> findByCaseIdOrderByAddedAtAscIdAsc(UUID caseId);
+
+    /** NTF-47: newest first, for the case page. */
     List<EvidenceCheck> findByCaseIdOrderByAddedAtDescIdDesc(UUID caseId);
 }
