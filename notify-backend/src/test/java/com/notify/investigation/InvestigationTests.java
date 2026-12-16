@@ -3,12 +3,16 @@ package com.notify.investigation;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 import com.notify.match.CandidateMatch;
 import com.notify.match.CandidateMatchRepository;
 import com.notify.match.ClientRecord;
 import com.notify.match.ClientRecordRepository;
+import com.notify.account.UserAccount;
+import com.notify.account.UserAccountRepository;
+import com.notify.security.Role;
 import com.notify.notice.ObituaryNotice;
 import com.notify.notice.ObituaryNoticeRepository;
 import org.junit.jupiter.api.Test;
@@ -56,6 +60,7 @@ class InvestigationTests {
     @Autowired private CandidateMatchRepository matches;
     @Autowired private ReviewRecordRepository reviews;
     @Autowired private EvidenceCheckRepository evidence;
+    @Autowired private UserAccountRepository accounts;
 
     // Required by the API security configuration (Auth0 tokens); these tests sign in directly.
     @MockitoBean
@@ -217,5 +222,111 @@ class InvestigationTests {
                         .content("{\"outcome\": \"DEATH_CONFIRMED\", \"closingNote\": \"x\"}"))
                 .andExpect(status().isUnauthorized());
         assertThat(reviews.existsById(match.getId())).isFalse();
+    }
+
+    private ResultActions addEvidence(UUID id, String body) throws Exception {
+        return mockMvc.perform(post("/api/investigations/{id}/evidence", id).with(EMPLOYEE)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void noteKeepsTypedTextAndAuthorAndAppearsInHistoryAndCanCloseCase() throws Exception {
+        var match = openCase(0);
+        var before = Instant.now();
+        addEvidence(match.getId(), "{\"kind\":\"NOTE\",\"content\":\"First line\\nSecond line\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kind").value("NOTE"))
+                .andExpect(jsonPath("$.addedBy").value("auth0|avery"))
+                .andExpect(jsonPath("$.addedByName").value("auth0|avery"));
+        var saved = evidence.findByCaseIdOrderByAddedAtDescIdDesc(match.getId()).getFirst();
+        assertThat(saved.getContent()).isEqualTo("First line\nSecond line");
+        assertThat(saved.getAddedAt()).isBetween(before, Instant.now());
+        mockMvc.perform(get("/api/investigations/{id}/history", match.getId()).with(EMPLOYEE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Note added"))
+                .andExpect(jsonPath("$[0].details").value("First line\nSecond line"))
+                .andExpect(jsonPath("$[1].title").value("Match found by system"));
+        closeAsDeathConfirmed(match.getId()).andExpect(status().isOk());
+        mockMvc.perform(get("/api/investigations/{id}/history", match.getId()).with(EMPLOYEE))
+                .andExpect(jsonPath("$[0].title").value("Case closed: death confirmed"));
+    }
+
+    @Test
+    void linkAppearsInEvidenceAndHistory() throws Exception {
+        var match = openCase(0);
+        addEvidence(match.getId(), "{\"kind\":\"LINK\",\"content\":\"/notices/" + match.getNotice().getId() + "\"}")
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/investigations/{id}/evidence", match.getId()).with(EMPLOYEE))
+                .andExpect(jsonPath("$[0].content").value("/notices/" + match.getNotice().getId()));
+        mockMvc.perform(get("/api/investigations/{id}/history", match.getId()).with(EMPLOYEE))
+                .andExpect(jsonPath("$[0].title").value("Evidence added"));
+    }
+
+    @Test
+    void invalidEvidenceIsRejected() throws Exception {
+        var match = openCase(0);
+        for (String body : new String[] {
+                "{\"kind\":\"NOTE\",\"content\":\"   \"}",
+                "{\"kind\":\"NOTE\",\"content\":\"" + "x".repeat(2001) + "\"}",
+                "{\"kind\":\"LINK\",\"content\":\"javascript:alert(1)\"}",
+                "{\"kind\":\"LINK\",\"content\":\"http://example.com\"}",
+                "{\"kind\":\"LINK\",\"content\":\"data:text/plain,bad\"}",
+                "{\"kind\":\"DOCUMENT\",\"content\":\"file\"}"
+        }) addEvidence(match.getId(), body).andExpect(status().isBadRequest());
+        assertThat(evidence.countByCaseId(match.getId())).isZero();
+    }
+
+    @Test
+    void closedAndUnknownCasesAndUnauthorizedCallersAreRejected() throws Exception {
+        var match = openCase(1);
+        closeAsDeathConfirmed(match.getId()).andExpect(status().isOk());
+        addEvidence(match.getId(), "{\"kind\":\"NOTE\",\"content\":\"too late\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CASE_CLOSED"));
+        addEvidence(UUID.randomUUID(), "{\"kind\":\"NOTE\",\"content\":\"missing\"}")
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/investigations/{id}/evidence", UUID.randomUUID()).with(EMPLOYEE))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/investigations/{id}/history", UUID.randomUUID()).with(EMPLOYEE))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/investigations/{id}/history", match.getId()).with(CLIENT))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/investigations/{id}/evidence", match.getId()))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/investigations/{id}/evidence", match.getId()).with(CLIENT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\":\"NOTE\",\"content\":\"blocked\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/investigations/{id}/evidence", match.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\":\"NOTE\",\"content\":\"blocked\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void managerNameAndDecisionsAreMergedIntoNewestFirstHistory() throws Exception {
+        var match = openCase(0);
+        var subject = "auth0|manager-" + UUID.randomUUID();
+        accounts.save(new UserAccount(UUID.randomUUID(), subject, "Morgan Manager",
+                "morgan-" + UUID.randomUUID() + "@example.com", Role.MANAGER,
+                UserAccount.Language.EN, Set.of(), Instant.now()));
+        var manager = user(subject).roles("MANAGER");
+        mockMvc.perform(post("/api/matches/{id}/decision", match.getId()).with(manager)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"decision\":\"NOT_SURE\",\"reason\":\"Need a call\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/investigations/{id}/evidence", match.getId()).with(manager)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\":\"NOTE\",\"content\":\"Called the family\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.addedBy").value(subject))
+                .andExpect(jsonPath("$.addedByName").value("Morgan Manager"));
+        mockMvc.perform(get("/api/investigations/{id}/evidence", match.getId()).with(manager))
+                .andExpect(jsonPath("$[0].addedByName").value("Morgan Manager"));
+        mockMvc.perform(get("/api/investigations/{id}/history", match.getId()).with(manager))
+                .andExpect(jsonPath("$[0].title").value("Note added"))
+                .andExpect(jsonPath("$[1].title").value("Marked as not sure"))
+                .andExpect(jsonPath("$[1].details").value("Need a call"))
+                .andExpect(jsonPath("$[1].authorName").value("Morgan Manager"))
+                .andExpect(jsonPath("$[2].title").value("Match found by system"));
     }
 }
