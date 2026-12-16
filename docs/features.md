@@ -78,20 +78,50 @@ To try it locally as a manager, run the backend with the `dev` profile and
 
 Once a case is closed as death confirmed (NTF-40), the employee clicks **Prepare transfer** on
 the case page (`/investigations/{id}`). The package goes to the managers, who see it on
-**Transfers** (`/transfers`). Approving it is NTF-33.
+**Transfers** (`/transfers`). Approving or rejecting it is NTF-33 (below).
 
 - `POST /api/investigations/{id}/transfer` prepares the package (HTTP 201) for employees and
   managers. It copies the client details, the obituary notice, the closing note and the case's
   evidence into `transfer_package` and `transfer_package_evidence`, so later changes to those
   records don't change what the manager reviews. Its status is `PENDING_APPROVAL`.
 - A case that is not closed as death confirmed gets HTTP 409 `DEATH_NOT_CONFIRMED` and no
-  package. A case gets one package only; a second request gets HTTP 409 `ALREADY_PREPARED`.
+  package. A case gets one package at a time; a second request gets HTTP 409 `ALREADY_PREPARED`
+  (after an NTF-33 rejection, a new one can be prepared once the case is closed again).
 - `GET /api/transfers` lists the packages, newest first, and `GET /api/transfers/{id}` returns
   one. Managers only.
 - `GET /api/investigations/{id}` returns `transfer` (ID, status, date) once a package exists.
 
 To try it locally, close dev case 1043 (`/investigations/00000000-0000-0000-0000-000000004612`,
 the only sample case with evidence) as death confirmed, then click **Prepare transfer**.
+
+## Approve a death transfer (NTF-33 / US-04.2)
+
+On **Transfers**, a manager clicks **Approve** on a package waiting for review, or **Reject** and
+gives a reason. Employees can't do either: the page and `/api/transfers/**` are managers only (HTTP 403).
+
+- `POST /api/transfers/{id}/approve` marks it `APPROVED`. `POST /api/transfers/{id}/reject` with
+  `{"reason": "..."}` marks it `REJECTED`; a blank reason (or longer than 1,000 characters) gets
+  HTTP 400 and changes nothing. Both save who decided and when (`decided_by`, `decided_at`,
+  `decision_reason`) and return the package with its `decision`. A package that was already
+  decided gets HTTP 409 `ALREADY_DECIDED`. Two managers deciding at once run one after the other
+  (row lock).
+- **Rejecting reopens the investigation** (`review_record` back to `IN_REVIEW`) and removes the
+  date of death NTF-40 recorded on the client. The reason is shown on the case page and in the
+  case history ("Transfer rejected: investigation reopened"). The rejected package keeps the
+  closing note it was sent with. Once the case is closed again, a new package can be prepared:
+  "one package per case" now only counts packages that were not rejected.
+- **The employee who prepared it is notified** in Notify: a message on their home page
+  (`staff_notification`), with a link to the case. `GET /api/notifications` returns the signed-in
+  person's own 50 newest, and `POST /api/notifications/{id}/read` marks one read; nobody can read
+  or mark someone else's (HTTP 404). No email is sent.
+- Sending an approved transfer to the NTF-24 destination is NTF-20; logging every transfer is NTF-34.
+
+`frontend/e2e/transfer-decision.spec.ts` runs the three scenarios on the real stack:
+
+```powershell
+cd frontend
+npm run test:e2e -- transfer-decision.spec.ts
+```
 
 ### Team workload (NTF-29)
 

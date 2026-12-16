@@ -94,6 +94,19 @@ public class ReviewRecord {
         this.updatedAt = now;
     }
 
+    /**
+     * NTF-33 (US-04.2 Scenario 2): a manager rejected the transfer, so the investigation is back in review.
+     * The rejected package keeps the closing note, and the reason is in the case history.
+     */
+    public void reopen(Instant now) {
+        this.status = ReviewStatus.IN_REVIEW;
+        this.outcome = null;
+        this.closingNote = null;
+        this.closedBy = null;
+        this.closedAt = null;
+        this.updatedAt = now;
+    }
+
     public boolean isOpen() {
         return status == ReviewStatus.IN_REVIEW;
     }

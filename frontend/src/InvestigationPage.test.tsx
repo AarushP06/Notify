@@ -262,3 +262,38 @@ describe('Evidence and notes', () => {
     await waitFor(() => expect(screen.getByText('This case is closed. Evidence and notes can no longer be added.')).toBeInTheDocument())
   })
 })
+
+describe('NTF-33: the manager\'s decision on the case page', () => {
+  const decided = (status: string, reason: string | null) => ({
+    id: 7, caseId: ID, caseNumber: 1043, status, requestedAt: '2026-12-15T16:00:00Z',
+    decidedByName: 'Morgan Manager', decidedAt: '2026-12-16T15:00:00Z', decisionReason: reason,
+  })
+
+  it('shows a rejected transfer\'s reason on the reopened case (Scenario 2)', async () => {
+    mockApi(json(200, { ...openCase, transfer: decided('REJECTED', 'The birth year does not match.') }))
+    renderPage()
+
+    const rejected = await screen.findByText('Transfer rejected')
+    const box = rejected.closest('.investigation-rejected')!
+    expect(box).toHaveTextContent('by Morgan Manager on')
+    expect(box).toHaveTextContent('The birth year does not match.')
+    expect(box).toHaveTextContent('The investigation is open again.')
+    expect(screen.queryByRole('button', { name: 'Prepare transfer' })).not.toBeInTheDocument()
+  })
+
+  it('offers a new package once the reopened case is closed again', async () => {
+    mockApi(json(200, { ...closedCase, transfer: decided('REJECTED', 'Add the funeral home.') }))
+    renderPage()
+
+    expect(await screen.findByText('Transfer rejected')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Prepare transfer' })).toBeInTheDocument()
+  })
+
+  it('says when the transfer was approved (Scenario 1)', async () => {
+    mockApi(json(200, { ...closedCase, transfer: decided('APPROVED', null) }))
+    renderPage()
+
+    expect(await screen.findByText(/Transfer approved by Morgan Manager on/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Prepare transfer' })).not.toBeInTheDocument()
+  })
+})

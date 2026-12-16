@@ -19,7 +19,8 @@ public record TransferPackageResponse(
         Client client,
         Notice notice,
         Investigation investigation,
-        List<Evidence> evidence) {
+        List<Evidence> evidence,
+        Decision decision) {
 
     public record Client(String policyNumber, String fullName, LocalDate birthDate, String city,
                          LocalDate dateOfDeath) {
@@ -30,6 +31,10 @@ public record TransferPackageResponse(
     }
 
     public record Investigation(String closingNote, String closedByName, Instant closedAt) {
+    }
+
+    /** NTF-33: who approved or rejected the transfer, when and why; null while it waits for review. */
+    public record Decision(String decidedByName, Instant decidedAt, String reason) {
     }
 
     public record Evidence(EvidenceCheck.Kind kind, String content, String addedByName, Instant addedAt) {
@@ -48,6 +53,8 @@ public record TransferPackageResponse(
                 transfer.getEvidence().stream()
                         .map(item -> new Evidence(item.getKind(), item.getContent(), nameOf.apply(item.getAddedBy()),
                                 item.getAddedAt()))
-                        .toList());
+                        .toList(),
+                transfer.getDecidedAt() == null ? null : new Decision(nameOf.apply(transfer.getDecidedBy()),
+                        transfer.getDecidedAt(), transfer.getDecisionReason()));
     }
 }
