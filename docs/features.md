@@ -74,6 +74,25 @@ destination** (`/transfers/destination`): a team, a delivery method and an addre
 To try it locally as a manager, run the backend with the `dev` profile and
 `NOTIFY_DEV_USER_ROLE=MANAGER` (see `application-dev.yaml`).
 
+## Prepare a death transfer (NTF-38 / US-04.1)
+
+Once a case is closed as death confirmed (NTF-40), the employee clicks **Prepare transfer** on
+the case page (`/investigations/{id}`). The package goes to the managers, who see it on
+**Transfers** (`/transfers`). Approving it is NTF-33.
+
+- `POST /api/investigations/{id}/transfer` prepares the package (HTTP 201) for employees and
+  managers. It copies the client details, the obituary notice, the closing note and the case's
+  evidence into `transfer_package` and `transfer_package_evidence`, so later changes to those
+  records don't change what the manager reviews. Its status is `PENDING_APPROVAL`.
+- A case that is not closed as death confirmed gets HTTP 409 `DEATH_NOT_CONFIRMED` and no
+  package. A case gets one package only; a second request gets HTTP 409 `ALREADY_PREPARED`.
+- `GET /api/transfers` lists the packages, newest first, and `GET /api/transfers/{id}` returns
+  one. Managers only.
+- `GET /api/investigations/{id}` returns `transfer` (ID, status, date) once a package exists.
+
+To try it locally, close dev case 1043 (`/investigations/00000000-0000-0000-0000-000000004612`,
+the only sample case with evidence) as death confirmed, then click **Prepare transfer**.
+
 ### Team workload (NTF-29)
 
 Managers can open **Home > Team workload** to compare open investigations by active
