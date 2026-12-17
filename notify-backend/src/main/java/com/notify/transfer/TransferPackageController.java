@@ -14,13 +14,15 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * NTF-38 (US-04.1): an employee prepares the transfer package from a case closed as death confirmed,
  * and managers see the packages waiting for their review. Preparing is open to employees and managers
- * (the default API rule); /api/transfers is for managers only (see SecurityConfiguration).
+ * (the default API rule); /api/transfers is for managers only (see SecurityConfiguration), so an employee
+ * cannot approve or reject a transfer (NTF-33 Scenario 3).
  */
 @RestController
 @RequestMapping("/api")
@@ -53,6 +55,26 @@ public class TransferPackageController {
     public ResponseEntity<TransferPackageResponse> find(@PathVariable long id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(TransferPackageResponse.of(service.find(id), names()));
+    }
+
+    /** NTF-33 Scenario 1. */
+    @PostMapping("/transfers/{id}/approve")
+    public ResponseEntity<TransferPackageResponse> approve(@PathVariable long id, Authentication authentication) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(TransferPackageResponse.of(service.approve(id, authentication.getName()), names()));
+    }
+
+    /** NTF-33 Scenario 2: the reason is required. */
+    public record RejectRequest(String reason) {
+    }
+
+    @PostMapping("/transfers/{id}/reject")
+    public ResponseEntity<TransferPackageResponse> reject(@PathVariable long id,
+                                                          @RequestBody(required = false) RejectRequest request,
+                                                          Authentication authentication) {
+        var reason = request == null ? null : request.reason();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(TransferPackageResponse.of(service.reject(id, reason, authentication.getName()), names()));
     }
 
     /** Staff names by auth subject, looked up once each; the subject itself if the account is gone. */

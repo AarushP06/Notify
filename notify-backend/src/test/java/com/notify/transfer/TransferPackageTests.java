@@ -123,7 +123,7 @@ class TransferPackageTests {
                 .andExpect(jsonPath("$.evidence[0].kind").value("LINK"))
                 .andExpect(jsonPath("$.evidence[0].content").value("https://example.com/funeral-home/jean-tremblay"));
 
-        var saved = packages.findByCaseId(match.getId()).orElseThrow();
+        var saved = packages.findFirstByCaseIdOrderByIdDesc(match.getId()).orElseThrow();
         assertThat(saved.getStatus()).isEqualTo(TransferPackage.Status.PENDING_APPROVAL);
         assertThat(saved.getRequestedBy()).isEqualTo("auth0|avery");
         assertThat(saved.getEvidence()).hasSize(1);
@@ -138,7 +138,7 @@ class TransferPackageTests {
     void thePackageIsSentToTheManagersForReview() throws Exception {
         var match = closedAsDeathConfirmed();
         prepare(EMPLOYEE, match.getId()).andExpect(status().isCreated());
-        var id = packages.findByCaseId(match.getId()).orElseThrow().getId();
+        var id = packages.findFirstByCaseIdOrderByIdDesc(match.getId()).orElseThrow().getId();
 
         mockMvc.perform(get("/api/transfers").with(MANAGER))
                 .andExpect(status().isOk())
@@ -158,7 +158,7 @@ class TransferPackageTests {
         evidence.save(new EvidenceCheck(match.getId(), EvidenceCheck.Kind.NOTE, "Added later", "auth0|avery",
                 Instant.now()));
 
-        assertThat(packages.findByCaseId(match.getId()).orElseThrow().getEvidence())
+        assertThat(packages.findFirstByCaseIdOrderByIdDesc(match.getId()).orElseThrow().getEvidence())
                 .extracting(TransferPackage.Evidence::getContent)
                 .containsExactly("https://example.com/funeral-home/jean-tremblay");
     }
@@ -175,7 +175,7 @@ class TransferPackageTests {
                 .andExpect(jsonPath("$.detail").value("The death must be confirmed before a transfer can be "
                         + "prepared. Close the investigation as death confirmed first."));
 
-        assertThat(packages.existsByCaseId(match.getId())).isFalse();
+        assertThat(packages.findFirstByCaseIdOrderByIdDesc(match.getId()).isPresent()).isFalse();
         mockMvc.perform(get("/api/investigations/{id}", match.getId()).with(EMPLOYEE))
                 .andExpect(jsonPath("$.transfer").doesNotExist());
     }
@@ -208,7 +208,7 @@ class TransferPackageTests {
 
         prepare(CLIENT, match.getId()).andExpect(status().isForbidden());
         mockMvc.perform(post("/api/investigations/{id}/transfer", match.getId())).andExpect(status().isUnauthorized());
-        assertThat(packages.existsByCaseId(match.getId())).isFalse();
+        assertThat(packages.findFirstByCaseIdOrderByIdDesc(match.getId()).isPresent()).isFalse();
 
         mockMvc.perform(get("/api/transfers").with(EMPLOYEE)).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/transfers").with(CLIENT)).andExpect(status().isForbidden());

@@ -16,8 +16,11 @@ type Investigation = {
   closingNote: string | null
   closedByName: string | null
   closedAt: string | null
-  /** NTF-38: the case's transfer package, once prepared. */
-  transfer: { id: number; status: string; requestedAt: string } | null
+  /** NTF-38: the case's latest transfer package, once prepared. NTF-33 adds the manager's decision. */
+  transfer: {
+    id: number; status: string; requestedAt: string
+    decidedByName: string | null; decidedAt: string | null; decisionReason: string | null
+  } | null
 }
 
 type EvidenceItem = { id: number; kind: 'NOTE' | 'LINK'; content: string; label: string | null;
@@ -72,7 +75,11 @@ function readInvestigation(value: unknown): Investigation | null {
 function readTransfer(value: unknown): Investigation['transfer'] {
   if (!isRecord(value) || typeof value.id !== 'number' || typeof value.status !== 'string' ||
     typeof value.requestedAt !== 'string') return null
-  return { id: value.id, status: value.status, requestedAt: value.requestedAt }
+  const text = (field: unknown) => typeof field === 'string' ? field : null
+  return {
+    id: value.id, status: value.status, requestedAt: value.requestedAt,
+    decidedByName: text(value.decidedByName), decidedAt: text(value.decidedAt), decisionReason: text(value.decisionReason),
+  }
 }
 
 function formatDate(instant: string) {
@@ -419,7 +426,24 @@ export default function InvestigationPage({ getAccessToken }: { getAccessToken?:
 
           <section className="investigation-card" aria-labelledby={`${formId}-transfer`}>
             <h2 id={`${formId}-transfer`}>Transfer</h2>
-            {investigation.transfer ? (
+            {investigation.transfer?.status === 'REJECTED' && (
+              // NTF-33 Scenario 2: the reason the manager gave is attached to the reopened case.
+              <div className="investigation-rejected" role="status">
+                <strong>Transfer rejected</strong>
+                {investigation.transfer.decidedByName && investigation.transfer.decidedAt &&
+                  ` by ${investigation.transfer.decidedByName} on ${formatDate(investigation.transfer.decidedAt)}`}
+                {investigation.transfer.decisionReason && <p>{investigation.transfer.decisionReason}</p>}
+                {!closedAsDeathConfirmed &&
+                  <p>The investigation is open again. Address the reason, then close the case as death confirmed to prepare a new transfer.</p>}
+              </div>
+            )}
+            {investigation.transfer?.status === 'APPROVED' ? (
+              <p className="investigation-closed" role="status">
+                Transfer approved
+                {investigation.transfer.decidedByName && investigation.transfer.decidedAt
+                  ? ` by ${investigation.transfer.decidedByName} on ${formatDate(investigation.transfer.decidedAt)}.` : '.'}
+              </p>
+            ) : investigation.transfer && investigation.transfer.status !== 'REJECTED' ? (
               <p className="investigation-closed" role="status">
                 Transfer package sent to a manager for review on {formatDate(investigation.transfer.requestedAt)}.
               </p>
@@ -434,7 +458,7 @@ export default function InvestigationPage({ getAccessToken }: { getAccessToken?:
                   </button>
                 </div>
               </>
-            ) : (
+            ) : investigation.transfer ? null : (
               <p className="investigation-hint">The death must be confirmed before a transfer can be prepared.</p>
             )}
           </section>

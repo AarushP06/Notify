@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
+import SearchReportPage from './SearchReportPage'
 import AccountsPage from './AccountsPage'
 import AssessMatchPage from './AssessMatchPage'
 import AppShell from './AppShell'
@@ -19,18 +20,20 @@ import ClientSupportTicketsPage, { ClientSupportTicketPage } from './ClientSuppo
 import { useCurrentUser } from './auth'
 import type { GetAccessToken, User } from './auth'
 import './HomePage.css'
+import NotificationsPanel from './NotificationsPanel'
 
 function PlaceholderPage({ title }: { title: string }) {
   return <div className="page-stack"><h1>{title}</h1><div className="content-card"><p>Coming soon</p></div></div>
 }
 
-function HomePage({ user }: { user: User }) {
+function HomePage({ user, getAccessToken }: { user: User; getAccessToken?: GetAccessToken }) {
   return <div className="page-stack home-page">
     <header className="home-page-header">
       <h1>{user.role === 'MANAGER' ? `Welcome back, ${user.name.trim().split(/\s+/)[0]}` : 'Home'}</h1>
       {user.role === 'MANAGER' && <NavLink className="home-workload-link" to="/workload">Team workload</NavLink>}
     </header>
-    <div className="content-card"><p>Coming soon</p></div>
+    {/* NTF-33: e.g. a manager approved or rejected a transfer this person prepared. */}
+    <NotificationsPanel getAccessToken={getAccessToken} />
   </div>
 }
 
@@ -104,16 +107,16 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
       {/* NTF-21: staff are already signed in. */}
       <Route path="sign-in" element={<Navigate to="/" replace />} />
       <Route element={<AppShell user={user} onSignOut={clientAuth ? () => clientAuth.signOut('/sign-in') : undefined} />}>
-        <Route index element={<HomePage user={user} />} />
+        <Route index element={<HomePage user={user} getAccessToken={clientAuth?.getAccessToken} />} />
         {/* The list of cases; each row links to Assess match (NTF-46) and the case details (NTF-40). */}
         <Route path="investigations" element={<InvestigationsPage getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="investigations/matches/:id" element={<AssessMatchPage getAccessToken={clientAuth?.getAccessToken} />} />
         {/* NTF-40: close a case (an NTF-46 candidate match, by its ID). */}
         <Route path="investigations/:id" element={<InvestigationPage getAccessToken={clientAuth?.getAccessToken} />} />
         {/* NTF-44: employees search the same collected notices to start an investigation. */}
-        <Route path="search" element={<NoticeSearchPage staff getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="notices/:id" element={<NoticePage />} />
-        <Route path="reports" element={<PlaceholderPage title="Reports" />} />
+        <Route path="reports" element={<SearchReportPage getAccessToken={clientAuth?.getAccessToken} />} />
+        <Route path="search" element={<NoticeSearchPage staff getAccessToken={clientAuth?.getAccessToken} />} />
         {/* NTF-48: employees set the daily time notices are collected, and see the recorded runs. */}
         <Route path="collection" element={<CollectionSchedulePage getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="statistics" element={<StatisticsPage user={user} getAccessToken={clientAuth?.getAccessToken} />} />

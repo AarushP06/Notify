@@ -103,7 +103,12 @@ public class InvestigationService {
         var closedByName = review.getClosedBy() == null ? null : accounts.findByAuthSubject(review.getClosedBy())
                 .map(UserAccount::getFullName).orElse(review.getClosedBy());
         return InvestigationResponse.of(match, review, evidence.countByCaseId(match.getId()), closedByName,
-                transfers.findByCaseId(match.getId()).orElse(null));
+                transfers.findFirstByCaseIdOrderByIdDesc(match.getId()).orElse(null), this::nameOf);
+    }
+
+    private String nameOf(String subject) {
+        return subject == null ? null
+                : accounts.findByAuthSubject(subject).map(UserAccount::getFullName).orElse(subject);
     }
 
     static class InvestigationNotFoundException extends RuntimeException {
