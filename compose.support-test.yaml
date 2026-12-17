@@ -87,6 +87,16 @@ services:
       NOTIFY_DEV_USER_NAME: E2E Empty Manager
       NOTIFY_STATISTICS_SOURCE: empty
 
+  # NTF-35: the no-data dashboard as an employee.
+  app-employee-empty:
+    extends:
+      service: app-manager-empty
+    ports: !override
+      - "127.0.0.1:${E2E_EMPTY_EMPLOYEE_PORT:-8085}:8080"
+    environment:
+      NOTIFY_DEV_USER_NAME: E2E Empty Employee
+      NOTIFY_DEV_USER_ROLE: EMPLOYEE
+
   # NTF-57: a fake Auth0 token endpoint, so sign-in runs for real without the Auth0 tenant.
   fake-auth0:
     image: node:24-alpine
