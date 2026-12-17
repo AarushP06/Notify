@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.UUID;
 
 import com.notify.match.CandidateMatchRepository;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -41,7 +42,7 @@ class DevSampleInvestigations implements ApplicationRunner {
 
     @Override
     @Transactional
-    public void run(ApplicationArguments args) {
+    public void run(@NonNull ApplicationArguments args) {
         if (evidence.count() > 0 || !matches.existsById(WITH_EVIDENCE)) {
             return;
         }

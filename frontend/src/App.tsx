@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
+import SearchReportPage from './SearchReportPage'
 import AccountsPage from './AccountsPage'
 import AssessMatchPage from './AssessMatchPage'
 import AppShell from './AppShell'
@@ -101,9 +102,9 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         {/* NTF-40: close a case (an NTF-46 candidate match, by its ID). */}
         <Route path="investigations/:id" element={<InvestigationPage getAccessToken={clientAuth?.getAccessToken} />} />
         {/* NTF-44: employees search the same collected notices to start an investigation. */}
-        <Route path="search" element={<NoticeSearchPage staff getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="notices/:id" element={<NoticePage />} />
-        <Route path="reports" element={<PlaceholderPage title="Reports" />} />
+        <Route path="reports" element={<SearchReportPage getAccessToken={clientAuth?.getAccessToken} />} />
+        <Route path="search" element={<NoticeSearchPage staff getAccessToken={clientAuth?.getAccessToken} />} />
         {/* NTF-48: employees set the daily time notices are collected, and see the recorded runs. */}
         <Route path="collection" element={<CollectionSchedulePage getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="statistics" element={<StatisticsPage user={user} getAccessToken={clientAuth?.getAccessToken} />} />

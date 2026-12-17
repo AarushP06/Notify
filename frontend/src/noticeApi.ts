@@ -34,6 +34,7 @@ async function getJson(url: string, signal: AbortSignal, token?: string) {
   signal.addEventListener('abort', abort)
   const timeout = window.setTimeout(abort, 8000)
   try {
+    if (signal.aborted) controller.abort()
     return await fetch(url, { signal: controller.signal, cache: 'no-store', headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
   } finally {
     window.clearTimeout(timeout)
@@ -41,9 +42,10 @@ async function getJson(url: string, signal: AbortSignal, token?: string) {
   }
 }
 
-export async function searchNotices(name: string, signal: AbortSignal): Promise<NoticeSearchResult> {
+export async function searchNotices(name: string, signal: AbortSignal, getAccessToken?: GetAccessToken): Promise<NoticeSearchResult> {
   try {
-    const response = await getJson(`/api/public/notices?name=${encodeURIComponent(name)}`, signal)
+    const token = getAccessToken ? await getAccessToken() : undefined
+    const response = await getJson(`/api/public/notices?name=${encodeURIComponent(name)}`, signal, token)
     if (response.status === 400) {
       const problem: unknown = await response.json().catch(() => null)
       const detail = typeof problem === 'object' && problem !== null ? (problem as Record<string, unknown>).detail : null
