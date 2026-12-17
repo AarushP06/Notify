@@ -15,6 +15,8 @@ import StatisticsPage from './StatisticsPage'
 import TeamWorkloadPage from './TeamWorkloadPage'
 import TransferDestinationPage from './TransferDestinationPage'
 import SupportTicketPage from './SupportTicketPage'
+import SupportInboxPage, { SupportTicketManagerPage } from './SupportInboxPage'
+import ClientSupportTicketsPage, { ClientSupportTicketPage } from './ClientSupportTicketsPage'
 import { useCurrentUser } from './auth'
 import type { GetAccessToken, User } from './auth'
 import './HomePage.css'
@@ -79,12 +81,20 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
           <Route path="support/new" element={user?.role === 'CLIENT'
             ? <SupportTicketPage getAccessToken={clientAuth?.getAccessToken} />
             : <MessagePage title="Client sign in required" message="Sign in as a client to submit a support ticket." />} />
+          {/* NTF-43: a client's own tickets and the support team's replies. */}
+          <Route path="support" element={<Navigate to={user?.role === 'CLIENT' ? '/support/tickets' : '/'} replace />} />
+          <Route path="support/tickets" element={user?.role === 'CLIENT'
+            ? <ClientSupportTicketsPage getAccessToken={clientAuth?.getAccessToken} />
+            : <MessagePage title="Client sign in required" message="Sign in as a client to see your support tickets." />} />
+          <Route path="support/tickets/:id" element={user?.role === 'CLIENT'
+            ? <ClientSupportTicketPage getAccessToken={clientAuth?.getAccessToken} />
+            : <MessagePage title="Client sign in required" message="Sign in as a client to see your support tickets." />} />
           <Route path="notices/:id" element={<PlaceholderPage title="Notice details" />} />
           {/* NTF-44: search collected notices by name, and open the full notice. */}
           <Route path="search" element={<NoticeSearchPage />} />
           <Route path="notices/:id" element={<NoticePage />} />
           <Route path="investigations/matches/:id" element={<MessagePage title="Access denied" message="You don't have permission to view this page." />} />
-          {['investigations', 'reports', 'statistics', 'support', 'accounts', 'transfers', 'transfers/destination', 'collection'].map((path) =>
+          {['investigations', 'reports', 'statistics', 'accounts', 'transfers', 'transfers/destination', 'collection'].map((path) =>
             <Route key={path} path={path} element={<Navigate to="/" replace />} />)}
           <Route path="*" element={<MessagePage title="Page not found" message="We couldn't find the page you're looking for." />} />
         </Route>
@@ -113,8 +123,14 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         <Route element={<ManagerOnly user={user} redirectTo="/statistics" />}>
           <Route path="workload" element={<TeamWorkloadPage getAccessToken={clientAuth?.getAccessToken} />} />
         </Route>
-        <Route path="support" element={<PlaceholderPage title="Support" />} />
+        {/* NTF-43: managers answer and close client support tickets. */}
+        <Route path="support" element={user.role === 'MANAGER'
+          ? <SupportInboxPage getAccessToken={clientAuth?.getAccessToken} />
+          : <MessagePage title="Support" message="Client support tickets are answered by managers." />} />
         <Route path="support/new" element={<Navigate to="/access-denied" replace />} />
+        <Route element={<ManagerOnly user={user} />}>
+          <Route path="support/tickets/:id" element={<SupportTicketManagerPage getAccessToken={clientAuth?.getAccessToken} />} />
+        </Route>
         <Route element={<ManagerOnly user={user} />}>
           <Route path="accounts" element={<AccountsPage getAccessToken={clientAuth?.getAccessToken} />} />
           <Route path="transfers" element={<TransfersPage getAccessToken={clientAuth?.getAccessToken} />} />
