@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
+import type { GetAccessToken } from './auth'
 import NoticePage from './NoticePage'
 import NoticeSearchPage from './NoticeSearchPage'
 
@@ -23,11 +24,11 @@ function Where() {
   return <output data-testid="where">{location.pathname + location.search}</output>
 }
 
-function renderAt(path: string, staff = false) {
+function renderAt(path: string, staff = false, getAccessToken?: GetAccessToken) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/search" element={<NoticeSearchPage staff={staff} />} />
+        <Route path="/search" element={<NoticeSearchPage staff={staff} getAccessToken={getAccessToken} />} />
         <Route path="/notices/:id" element={<NoticePage />} />
         <Route path="/" element={<h1>Home page</h1>} />
       </Routes>
@@ -42,6 +43,18 @@ function search(name: string) {
 }
 
 describe('NTF-44 search candidate records', () => {
+  it.each([false, true])('authenticates public notice searches for report ownership (staff=%s)', async staff => {
+    const fetch = vi.fn().mockResolvedValue(json(200, { total: 1, notices: [jean] }))
+    vi.stubGlobal('fetch', fetch)
+    renderAt('/search?mode=notices&name=Tremblay', staff, async () => 'synthetic-token')
+
+    expect(await screen.findByRole('link', { name: 'View notice for Jean Tremblay' })).toBeVisible()
+    expect(fetch).toHaveBeenCalledWith('/api/public/notices?name=Tremblay', expect.objectContaining({
+      headers: { Accept: 'application/json', Authorization: 'Bearer synthetic-token' },
+    }))
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('lists matching notices with name, date and source (scenario 1)', async () => {
     const fetch = vi.fn().mockResolvedValue(json(200, { name: 'Tremblay', total: 2, notices: [jean, chantal] }))
     vi.stubGlobal('fetch', fetch)

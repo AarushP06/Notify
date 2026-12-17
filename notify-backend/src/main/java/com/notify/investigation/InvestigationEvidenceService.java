@@ -52,7 +52,7 @@ public class InvestigationEvidenceService {
             default -> throw new InvalidEvidenceException("Choose Note or Link.");
         };
         String content = request.content();
-        if (content == null || content.strip().isEmpty() || content.length() > 2000) {
+        if (content == null || content.isBlank() || content.length() > 2000) {
             throw new InvalidEvidenceException("Enter content of at most 2000 characters.");
         }
         if (kind == EvidenceCheck.Kind.LINK && !validLink(content)) {

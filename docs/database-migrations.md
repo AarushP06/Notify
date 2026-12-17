@@ -21,3 +21,20 @@ initializes, and records checksums in `flyway_schema_history`.
 - Add the migration and matching JPA mappings in the same feature. Hibernate uses
   schema validation; it must not create or update the schema automatically.
 - Use only synthetic data. No business schema or seeds are assumed by this ticket.
+
+## NTF-37 search history version
+
+The pending NTF-37 migration is
+`V20261216140000__ntf_37_record_staff_notice_searches.sql`, after current main's
+NTF-48, NTF-46, NTF-40 and NTF-38 migrations. Its SQL is unchanged.
+
+Before switching an existing local database, inspect `flyway_schema_history` for
+the former version `20261214120000`. If it was applied, keep that database intact
+and take a backup. The safest approach is a separate local database initialized
+with the merged migrations. If local history must be retained, arrange a reviewed
+data-only transfer into the new database, preserving search execution IDs and
+result references and advancing identity sequences. Do not copy the old Flyway
+history, rerun CREATE TABLE statements against existing tables, edit history rows,
+or use repair to hide the renamed migration. Shared databases require coordinated
+forward migration planning; do not modify their history. Validation stays enabled
+and out-of-order execution stays disabled.
