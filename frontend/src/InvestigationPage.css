@@ -27,3 +27,34 @@
 .investigation-primary { display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; padding: 8px 14px; border: 0; border-radius: 6px; background: var(--yellow); color: #1a1400; font-size: 13px; font-weight: 600; cursor: pointer; }
 .investigation-primary:hover:not(:disabled) { background: #e9b000; }
 .investigation-primary:disabled { cursor: default; opacity: 0.6; }
+.investigation-timeline-card { gap: 14px; }
+.investigation-timeline-card h2 { color: #667085; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.investigation-muted { color: #667085; font-size: 13px; }
+.investigation-evidence-list, .investigation-history-list { list-style: none; margin: 0; padding: 0; }
+.investigation-evidence-list li { display: flex; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.investigation-evidence-list li > span { color: #667085; }
+.investigation-evidence-list li div, .investigation-history-list li div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.investigation-evidence-list a { overflow-wrap: anywhere; }
+.investigation-evidence-list small, .investigation-history-list small { color: #667085; font-size: 11px; }
+.investigation-secondary { align-self: flex-start; padding: 7px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.investigation-secondary:disabled { opacity: .6; cursor: default; }
+.investigation-evidence-form { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.investigation-evidence-form fieldset { display: flex; gap: 14px; margin: 0; padding: 0; border: 0; font-size: 13px; }
+.investigation-evidence-form legend, .investigation-evidence-form > label { margin-bottom: 4px; color: #5c6678; font-size: 12px; font-weight: 600; }
+.investigation-evidence-form fieldset label { display: inline-flex; align-items: center; gap: 5px; }
+.investigation-evidence-form textarea, .investigation-evidence-form input[type='url'] { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); font: inherit; font-size: 13px; }
+.investigation-evidence-form > small { color: #667085; font-size: 11px; text-align: right; }
+.investigation-text-button { align-self: flex-start; border: 0; padding: 0; background: none; color: #1c5aa8; font: inherit; font-size: 12px; cursor: pointer; }
+.investigation-history-list li { display: flex; position: relative; gap: 12px; padding: 0 0 18px; font-size: 13px; }
+.investigation-history-list li:not(:last-child)::before { position: absolute; top: 11px; bottom: 0; left: 4px; border-left: 1px solid #d0d5dd; content: ''; }
+.investigation-history-dot { flex: 0 0 9px; height: 9px; margin-top: 4px; border-radius: 50%; background: #6687ba; }
+.investigation-history-list strong { font-weight: 600; }
+.investigation-history-list p { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  /* Leave room to scroll action buttons above the mobile keyboard after typing in a note. */
+  .investigation-page { padding-bottom: 40vh; }
+}
+
+/* NTF-33: a rejected transfer and its reason, on the reopened case. */
+.investigation-rejected { margin: 0 0 8px; padding: 10px 12px; border: 1px solid #f5c2c0; border-radius: 6px; background: #fdf2f2; color: #7a1c1c; font-size: 13px; }
+.investigation-rejected p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

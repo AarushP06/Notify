@@ -15,18 +15,19 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * NTF-40 (US-03.3): open an investigation and close it as death confirmed (InvestigationController in
- * UC-10, Figure 61). Employees and managers only (the default API rule in SecurityConfiguration).
- * {@code id} is the NTF-46 case (candidate match) ID. The investigations list is not part of NTF-40.
+ * Investigation list, case detail, close, evidence and history endpoints for employees and managers.
+ * {@code id} is the NTF-46 case (candidate match) ID.
  */
 @RestController
 @RequestMapping("/api/investigations")
 public class InvestigationController {
 
     private final InvestigationService service;
+    private final InvestigationEvidenceService evidenceService;
 
-    public InvestigationController(InvestigationService service) {
+    public InvestigationController(InvestigationService service, InvestigationEvidenceService evidenceService) {
         this.service = service;
+        this.evidenceService = evidenceService;
     }
 
     /** The Investigations list, newest first. */
@@ -46,5 +47,22 @@ public class InvestigationController {
                                                        Authentication authentication) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(service.close(id, request, authentication.getName()));
+    }
+
+    @PostMapping("/{id}/evidence")
+    public ResponseEntity<EvidenceResponse> addEvidence(@PathVariable UUID id,
+            @Valid @RequestBody AddEvidenceRequest request, Authentication authentication) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(evidenceService.add(id, request, authentication.getName()));
+    }
+
+    @GetMapping("/{id}/evidence")
+    public ResponseEntity<List<EvidenceResponse>> evidence(@PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(evidenceService.evidence(id));
+    }
+
+    @GetMapping("/{id}/history")
+    public ResponseEntity<List<HistoryEntry>> history(@PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(evidenceService.history(id));
     }
 }

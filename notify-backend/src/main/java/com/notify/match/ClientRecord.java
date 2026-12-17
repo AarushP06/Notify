@@ -52,6 +52,14 @@ public class ClientRecord {
         if (dateOfDeath == null) dateOfDeath = date;
     }
 
+    /**
+     * NTF-33: the transfer was rejected, so the death is no longer confirmed. Only the date NTF-40 recorded
+     * for this case is removed; a different date recorded another way is kept.
+     */
+    public void clearRecordedDeath(LocalDate recorded) {
+        if (recorded != null && recorded.equals(dateOfDeath)) dateOfDeath = null;
+    }
+
     public UUID getId() { return id; }
     public String getPolicyNumber() { return policyNumber; }
     public String getFullName() { return fullName; }

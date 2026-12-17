@@ -11,6 +11,7 @@ import com.notify.account.UserAccount;
 import com.notify.account.UserAccountRepository;
 import com.notify.match.CandidateMatch;
 import com.notify.match.CandidateMatchRepository;
+import com.notify.transfer.TransferPackageRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -30,14 +31,17 @@ public class InvestigationService {
     private final ReviewRecordRepository reviews;
     private final EvidenceCheckRepository evidence;
     private final UserAccountRepository accounts;
+    private final TransferPackageRepository transfers;
     private final Clock clock;
 
     public InvestigationService(CandidateMatchRepository matches, ReviewRecordRepository reviews,
-                                EvidenceCheckRepository evidence, UserAccountRepository accounts, Clock clock) {
+                                EvidenceCheckRepository evidence, UserAccountRepository accounts,
+                                TransferPackageRepository transfers, Clock clock) {
         this.matches = matches;
         this.reviews = reviews;
         this.evidence = evidence;
         this.accounts = accounts;
+        this.transfers = transfers;
         this.clock = clock;
     }
 
@@ -85,7 +89,7 @@ public class InvestigationService {
         match.getClient().recordDeath(match.getNotice().getDeathDate());
 
         // IDs only: no client names or notes in the application log.
-        // TODO NTF-38 (US-04.1): start the transfer package here (TransferService.createForConfirmedDeath).
+        // NTF-38 (US-04.1): the employee then prepares the transfer package from the case page.
         // TODO: write to the activity history once activity_log is not limited to user accounts (UC-10 step 3.3).
         log.info("Case {} closed as death confirmed by {}", match.getCaseNumber(), performedBy);
         return response(match, review);
@@ -98,7 +102,13 @@ public class InvestigationService {
     private InvestigationResponse response(CandidateMatch match, ReviewRecord review) {
         var closedByName = review.getClosedBy() == null ? null : accounts.findByAuthSubject(review.getClosedBy())
                 .map(UserAccount::getFullName).orElse(review.getClosedBy());
-        return InvestigationResponse.of(match, review, evidence.countByCaseId(match.getId()), closedByName);
+        return InvestigationResponse.of(match, review, evidence.countByCaseId(match.getId()), closedByName,
+                transfers.findFirstByCaseIdOrderByIdDesc(match.getId()).orElse(null), this::nameOf);
+    }
+
+    private String nameOf(String subject) {
+        return subject == null ? null
+                : accounts.findByAuthSubject(subject).map(UserAccount::getFullName).orElse(subject);
     }
 
     static class InvestigationNotFoundException extends RuntimeException {

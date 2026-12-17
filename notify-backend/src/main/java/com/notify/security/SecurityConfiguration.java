@@ -56,7 +56,13 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/support-tickets/*/replies", "/api/support-tickets/*/close")
                         .hasRole(Role.MANAGER.name())
                         .requestMatchers(HttpMethod.GET, "/api/workload").hasRole(Role.MANAGER.name())
+                        .requestMatchers("/api/reports/**").hasAnyRole(Role.EMPLOYEE.name(), Role.MANAGER.name())
                         .requestMatchers("/api/matches/*", "/api/matches/*/decision")
+                        .hasAnyRole(Role.EMPLOYEE.name(), Role.MANAGER.name())
+                        .requestMatchers(HttpMethod.GET, "/api/investigations/*/evidence",
+                                "/api/investigations/*/history")
+                        .hasAnyRole(Role.EMPLOYEE.name(), Role.MANAGER.name())
+                        .requestMatchers(HttpMethod.POST, "/api/investigations/*/evidence")
                         .hasAnyRole(Role.EMPLOYEE.name(), Role.MANAGER.name())
                         .requestMatchers("/api/accounts", "/api/accounts/**",
                                 "/api/transfers", "/api/transfers/**",

@@ -16,6 +16,30 @@ type Investigation = {
   closingNote: string | null
   closedByName: string | null
   closedAt: string | null
+  /** NTF-38: the case's latest transfer package, once prepared. NTF-33 adds the manager's decision. */
+  transfer: {
+    id: number; status: string; requestedAt: string
+    decidedByName: string | null; decidedAt: string | null; decisionReason: string | null
+  } | null
+}
+
+type EvidenceItem = { id: number; kind: 'NOTE' | 'LINK'; content: string; label: string | null;
+  addedAt: string; addedBy: string; addedByName: string }
+type HistoryItem = { type: string; title: string; details: string | null; timestamp: string;
+  authorName: string | null }
+
+function validEvidenceLink(value: string) {
+  if (value !== value.trim()) return false
+  if (/^\/notices\/\d+$/.test(value)) return true
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password
+  } catch { return false }
+}
+
+function dateTime(value: string) {
+  return new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeStyle: 'short',
+    timeZone: 'America/Toronto' }).format(new Date(value))
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -44,7 +68,22 @@ function readInvestigation(value: unknown): Investigation | null {
     closingNote: typeof data.closingNote === 'string' ? data.closingNote : null,
     closedByName: typeof data.closedByName === 'string' ? data.closedByName : null,
     closedAt: typeof data.closedAt === 'string' ? data.closedAt : null,
+    transfer: readTransfer(data.transfer),
   }
+}
+
+function readTransfer(value: unknown): Investigation['transfer'] {
+  if (!isRecord(value) || typeof value.id !== 'number' || typeof value.status !== 'string' ||
+    typeof value.requestedAt !== 'string') return null
+  const text = (field: unknown) => typeof field === 'string' ? field : null
+  return {
+    id: value.id, status: value.status, requestedAt: value.requestedAt,
+    decidedByName: text(value.decidedByName), decidedAt: text(value.decidedAt), decisionReason: text(value.decisionReason),
+  }
+}
+
+function formatDate(instant: string) {
+  return new Date(instant).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
 function readDetail(value: unknown, fallback: string) {
@@ -61,9 +100,8 @@ const outcomeLabels = { DEATH_CONFIRMED: 'Death confirmed', CLIENT_ALIVE: 'Clien
 const matchLabels = { PENDING: 'Not decided yet', CONFIRMED: 'Same person', DISMISSED: 'Different person' } as const
 
 /**
- * NTF-40 (US-03.3): one investigation and the Close case panel (UC-10, Figures 65 and 66).
- * Only "Death confirmed" is offered: "Client alive" is NTF-41 and "Cannot confirm yet" saves evidence
- * (NTF-47). The ID is an NTF-46 case (candidate match); its Assess match page links here.
+ * One NTF-46 case with NTF-47 evidence and history and NTF-40's Close case form.
+ * Only "Death confirmed" is offered here; "Client alive" belongs to NTF-41.
  */
 export default function InvestigationPage({ getAccessToken }: { getAccessToken?: GetAccessToken }) {
   const { id = '' } = useParams()
@@ -82,6 +120,18 @@ export default function InvestigationPage({ getAccessToken }: { getAccessToken?:
   const [note, setNote] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [closing, setClosing] = useState(false)
+  const [transferError, setTransferError] = useState<string | null>(null)
+  const [preparing, setPreparing] = useState(false)
+  const [evidence, setEvidence] = useState<EvidenceItem[]>([])
+  const [history, setHistory] = useState<HistoryItem[]>([])
+  const [relatedLoad, setRelatedLoad] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [adding, setAdding] = useState(false)
+  const [evidenceKind, setEvidenceKind] = useState<'NOTE' | 'LINK'>('NOTE')
+  const [evidenceContent, setEvidenceContent] = useState('')
+  const [evidenceError, setEvidenceError] = useState<string | null>(null)
+  const [evidenceMessage, setEvidenceMessage] = useState<string | null>(null)
+  const [savingEvidence, setSavingEvidence] = useState(false)
+  const [closedConflict, setClosedConflict] = useState(false)
   // NTF-46's shell title shows "Case #…" once the case is loaded.
   const shell = useOutletContext<{ setMatchCaseNumber: (number: number) => void } | undefined>()
   const caseNumber = investigation?.caseNumber
@@ -110,6 +160,59 @@ export default function InvestigationPage({ getAccessToken }: { getAccessToken?:
     return () => { active = false }
   }, [id, attempt, api])
 
+  const refreshRelated = useCallback(async () => {
+    const [evidenceResponse, historyResponse] = await Promise.all([
+      api(`/api/investigations/${encodeURIComponent(id)}/evidence`),
+      api(`/api/investigations/${encodeURIComponent(id)}/history`),
+    ])
+    if (!evidenceResponse.ok || !historyResponse.ok) throw new Error('Could not load case history')
+    setEvidence(await evidenceResponse.json() as EvidenceItem[])
+    setHistory(await historyResponse.json() as HistoryItem[])
+    setRelatedLoad('ready')
+  }, [api, id])
+
+  useEffect(() => {
+    if (load !== 'ready') return
+    void Promise.resolve().then(refreshRelated).catch(() => setRelatedLoad('error'))
+  }, [load, refreshRelated, attempt])
+
+  async function saveEvidence(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (savingEvidence) return
+    if (!evidenceContent.trim()) { setEvidenceError('Enter a note or link.'); return }
+    if (evidenceContent.length > 2000) { setEvidenceError('Use 2000 characters or fewer.'); return }
+    if (evidenceKind === 'LINK' && !validEvidenceLink(evidenceContent)) {
+      setEvidenceError('Enter an HTTPS link or a notice path.'); return
+    }
+    setSavingEvidence(true)
+    setEvidenceError(null)
+    setEvidenceMessage(null)
+    try {
+      const response = await api(`/api/investigations/${encodeURIComponent(id)}/evidence`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: evidenceKind, content: evidenceContent }),
+      })
+      if (response.status === 409) {
+        setClosedConflict(true)
+        setAdding(false)
+        return
+      }
+      if (!response.ok) {
+        setEvidenceError(readDetail(await response.json().catch(() => null), 'Could not save this item.'))
+        return
+      }
+      setAdding(false)
+      setEvidenceContent('')
+      setEvidenceMessage(evidenceKind === 'NOTE' ? 'Note saved.' : 'Evidence saved.')
+      const caseResponse = await api(`/api/investigations/${encodeURIComponent(id)}`)
+      const updated = caseResponse.ok ? readInvestigation(await caseResponse.json()) : null
+      if (updated) setInvestigation(updated)
+      await refreshRelated()
+    } catch {
+      setEvidenceError('Could not save this item. Please try again.')
+    } finally { setSavingEvidence(false) }
+  }
+
   async function close(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (closing) return
@@ -133,6 +236,7 @@ export default function InvestigationPage({ getAccessToken }: { getAccessToken?:
       const closed = response.ok ? readInvestigation(body) : null
       if (closed) {
         setInvestigation(closed)
+        void refreshRelated().catch(() => setRelatedLoad('error'))
         return
       }
       // Scenario 2 and the other refusals: the case stays open and the entries are kept.
@@ -143,6 +247,30 @@ export default function InvestigationPage({ getAccessToken }: { getAccessToken?:
       setClosing(false)
     }
   }
+
+  // NTF-38 (US-04.1): prepare the transfer package for the manager's review.
+  async function prepareTransfer() {
+    if (preparing) return
+    setPreparing(true)
+    setTransferError(null)
+    try {
+      const response = await api(`/api/investigations/${encodeURIComponent(id)}/transfer`, { method: 'POST' })
+      const body: unknown = await response.json().catch(() => null)
+      const transfer = response.ok ? readTransfer(body) : null
+      if (transfer) {
+        setInvestigation((current) => current && { ...current, transfer })
+        return
+      }
+      // Scenario 2 and the other refusals: no package was created.
+      setTransferError(readDetail(body, 'The transfer could not be prepared. Please try again.'))
+    } catch {
+      setTransferError('The transfer could not be prepared. Please check your connection and try again.')
+    } finally {
+      setPreparing(false)
+    }
+  }
+
+  const closedAsDeathConfirmed = investigation?.status === 'CLOSED' && investigation.outcome === 'DEATH_CONFIRMED'
 
   return (
     <div className="investigation-page">
@@ -201,6 +329,69 @@ export default function InvestigationPage({ getAccessToken }: { getAccessToken?:
             </dl>
           </section>
 
+          <section className="investigation-card investigation-timeline-card" aria-labelledby={`${formId}-evidence`}>
+            <h2 id={`${formId}-evidence`}>Evidence</h2>
+            {relatedLoad === 'loading' ? <p role="status">Loading evidence…</p>
+              : relatedLoad === 'error' ? <p role="alert">Could not load evidence and history. <button type="button"
+                className="investigation-text-button" onClick={() => void refreshRelated().catch(() => setRelatedLoad('error'))}>Try again</button></p>
+              : evidence.filter(item => item.kind === 'LINK').length === 0
+              ? <p className="investigation-muted">No evidence yet.</p>
+              : <ul className="investigation-evidence-list">{evidence.filter(item => item.kind === 'LINK').map(item => (
+                <li key={item.id}><span aria-hidden="true">↗</span><div>
+                  {item.content.startsWith('/notices/')
+                    ? <Link to={item.content}>{item.label || item.content}</Link>
+                    : <a href={item.content} target="_blank" rel="noopener noreferrer">{item.label || item.content}</a>}
+                  <small>Added by {item.addedByName} · {dateTime(item.addedAt)}</small>
+                </div></li>
+              ))}</ul>}
+            {investigation.status === 'CLOSED' || closedConflict
+              ? <p className="investigation-muted">This case is closed. Evidence and notes can no longer be added.</p>
+              : !adding && <button type="button" className="investigation-secondary"
+                onClick={() => { setAdding(true); setEvidenceMessage(null); setEvidenceError(null) }}>+ Add evidence</button>}
+            {evidenceMessage && <p role="status">{evidenceMessage}</p>}
+            {adding && <form className="investigation-evidence-form" onSubmit={event => void saveEvidence(event)} noValidate>
+              <fieldset><legend>Type</legend>
+                <label><input type="radio" name="evidenceKind" checked={evidenceKind === 'NOTE'}
+                  onChange={() => { setEvidenceKind('NOTE'); setEvidenceContent(''); setEvidenceError(null) }} />Note</label>
+                <label><input type="radio" name="evidenceKind" checked={evidenceKind === 'LINK'}
+                  onChange={() => { setEvidenceKind('LINK'); setEvidenceContent(''); setEvidenceError(null) }} />Link</label>
+              </fieldset>
+              {evidenceKind === 'NOTE' ? <>
+                <label htmlFor={`${formId}-evidence-content`}>Note</label>
+                <textarea id={`${formId}-evidence-content`} value={evidenceContent} rows={4}
+                  onChange={event => setEvidenceContent(event.target.value)} />
+                <small>{evidenceContent.length}/2000 characters</small>
+              </> : <>
+                <label htmlFor={`${formId}-evidence-link`}>Link</label>
+                <input id={`${formId}-evidence-link`} type="url" value={evidenceContent}
+                  onChange={event => setEvidenceContent(event.target.value)} />
+                <button type="button" className="investigation-text-button"
+                  onClick={() => setEvidenceContent(`/notices/${investigation.notice.id}`)}>
+                  Link this case&apos;s obituary notice
+                </button>
+              </>}
+              {evidenceError && <p className="investigation-error" role="alert">{evidenceError}</p>}
+              <div className="investigation-actions">
+                <button className="investigation-primary" type="submit" disabled={savingEvidence}>
+                  {savingEvidence ? 'Saving…' : 'Save'}</button>
+                <button className="investigation-secondary" type="button" disabled={savingEvidence}
+                  onClick={() => { setAdding(false); setEvidenceContent(''); setEvidenceError(null) }}>Cancel</button>
+              </div>
+            </form>}
+          </section>
+
+          <section className="investigation-card investigation-timeline-card" aria-labelledby={`${formId}-history`}>
+            <h2 id={`${formId}-history`}>History</h2>
+            {relatedLoad === 'loading' ? <p role="status">Loading history…</p>
+              : relatedLoad === 'error' ? <p role="alert">Could not load history.</p> : history.length === 0
+              ? <p className="investigation-muted">No history yet.</p>
+              : <ol className="investigation-history-list">{history.map((item, index) => <li key={`${item.type}-${item.timestamp}-${index}`}>
+                <span className="investigation-history-dot" aria-hidden="true" />
+                <div><strong>{item.title}</strong>{item.details && <p>{item.details}</p>}
+                  <small>{dateTime(item.timestamp)} · {item.authorName ?? 'System'}</small></div>
+              </li>)}</ol>}
+          </section>
+
           {investigation.status === 'CLOSED' ? (
             <p className="investigation-closed" role="status">
               This investigation is closed{investigation.outcome ? ` as ${outcomeLabels[investigation.outcome].toLowerCase()}` : ''}.
@@ -232,6 +423,45 @@ export default function InvestigationPage({ getAccessToken }: { getAccessToken?:
               </div>
             </form>
           )}
+
+          <section className="investigation-card" aria-labelledby={`${formId}-transfer`}>
+            <h2 id={`${formId}-transfer`}>Transfer</h2>
+            {investigation.transfer?.status === 'REJECTED' && (
+              // NTF-33 Scenario 2: the reason the manager gave is attached to the reopened case.
+              <div className="investigation-rejected" role="status">
+                <strong>Transfer rejected</strong>
+                {investigation.transfer.decidedByName && investigation.transfer.decidedAt &&
+                  ` by ${investigation.transfer.decidedByName} on ${formatDate(investigation.transfer.decidedAt)}`}
+                {investigation.transfer.decisionReason && <p>{investigation.transfer.decisionReason}</p>}
+                {!closedAsDeathConfirmed &&
+                  <p>The investigation is open again. Address the reason, then close the case as death confirmed to prepare a new transfer.</p>}
+              </div>
+            )}
+            {investigation.transfer?.status === 'APPROVED' ? (
+              <p className="investigation-closed" role="status">
+                Transfer approved
+                {investigation.transfer.decidedByName && investigation.transfer.decidedAt
+                  ? ` by ${investigation.transfer.decidedByName} on ${formatDate(investigation.transfer.decidedAt)}.` : '.'}
+              </p>
+            ) : investigation.transfer && investigation.transfer.status !== 'REJECTED' ? (
+              <p className="investigation-closed" role="status">
+                Transfer package sent to a manager for review on {formatDate(investigation.transfer.requestedAt)}.
+              </p>
+            ) : closedAsDeathConfirmed ? (
+              <>
+                <p>Prepare the transfer package with the client details, the evidence and the obituary notice. A manager reviews it before it is sent.</p>
+                {transferError && <p className="investigation-error" role="alert">{transferError}</p>}
+                <div className="investigation-actions">
+                  <button className="investigation-primary" type="button" disabled={preparing}
+                    onClick={() => void prepareTransfer()}>
+                    {preparing ? 'Preparing…' : 'Prepare transfer'}
+                  </button>
+                </div>
+              </>
+            ) : investigation.transfer ? null : (
+              <p className="investigation-hint">The death must be confirmed before a transfer can be prepared.</p>
+            )}
+          </section>
         </>
       )}
     </div>
