@@ -74,6 +74,25 @@ destination** (`/transfers/destination`): a team, a delivery method and an addre
 To try it locally as a manager, run the backend with the `dev` profile and
 `NOTIFY_DEV_USER_ROLE=MANAGER` (see `application-dev.yaml`).
 
+## Prepare a death transfer (NTF-38 / US-04.1)
+
+Once a case is closed as death confirmed (NTF-40), the employee clicks **Prepare transfer** on
+the case page (`/investigations/{id}`). The package goes to the managers, who see it on
+**Transfers** (`/transfers`). Approving it is NTF-33.
+
+- `POST /api/investigations/{id}/transfer` prepares the package (HTTP 201) for employees and
+  managers. It copies the client details, the obituary notice, the closing note and the case's
+  evidence into `transfer_package` and `transfer_package_evidence`, so later changes to those
+  records don't change what the manager reviews. Its status is `PENDING_APPROVAL`.
+- A case that is not closed as death confirmed gets HTTP 409 `DEATH_NOT_CONFIRMED` and no
+  package. A case gets one package only; a second request gets HTTP 409 `ALREADY_PREPARED`.
+- `GET /api/transfers` lists the packages, newest first, and `GET /api/transfers/{id}` returns
+  one. Managers only.
+- `GET /api/investigations/{id}` returns `transfer` (ID, status, date) once a package exists.
+
+To try it locally, close dev case 1043 (`/investigations/00000000-0000-0000-0000-000000004612`,
+the only sample case with evidence) as death confirmed, then click **Prepare transfer**.
+
 ### Team workload (NTF-29)
 
 Managers can open **Home > Team workload** to compare open investigations by active
@@ -271,7 +290,7 @@ city and newspaper, and **View notice** opens the full notice (`/notices/:id`, F
 Employees and managers open **Reports** (`/reports`), choose both calendar dates,
 and select **Generate report**. The generated report keeps its own date heading
 when the form dates change. It lists sources searched, returned notices, and
-recorded match reviews when that integration is available. Generation is read-only.
+recorded match decisions made by the signed-in employee. Generation is read-only.
 No PDF/CSV export, report storage, scheduling, or email delivery is included.
 
 `GET /api/reports/search?startDate=2026-12-11&endDate=2026-12-14`
@@ -319,52 +338,58 @@ Owner before expanding access. These decisions are not approved Sun Life policy.
   count equals the notice list length. `totalFound` retains NTF-44's bounded match
   count; only its returned page (up to 50 notices) is snapshotted. This does not
   claim to list every notice in the database or every match beyond NTF-44's cap.
-- Searches are selected by execution time. The review adapter must return actual
-  recorded reviews for those search IDs and that subject, whose review timestamps
-  also fall within the range. A later review is excluded from an earlier report;
-  extending the range to include both search and review includes it. Distinct
-  review references are listed once, ordered by review time/reference. Never
-  infer reviews from potential matches or page views. A reviewed match does not
-  establish a confirmed death.
+- Searches are selected by execution time. Reviewed matches come from NTF-46's
+  append-only `match_decision`, filtered by `decided_by` (authenticated subject)
+  and `decided_at` in the selected range. Each decision includes its audit ID,
+  candidate-match UUID, opaque client-record UUID, timestamp and decision outcome
+  (`SAME_PERSON`, `DIFFERENT_PERSON`, `NOT_SURE`). Repeated decisions remain distinct;
+  database joins do not multiply them. Candidate status and NTF-40 `review_record`
+  investigation closures do not substitute for decisions. No search-execution FK
+  exists on decisions, so reviews are reported even without searches in the period.
+  Review rows have no invented `searchId`. The existing `syntheticClientReference`
+  JSON field contains the client-record UUID for API compatibility; names, policy
+  numbers and decision reasons are not exposed. A reviewed match does not establish
+  a confirmed death. Rows are ordered by review time and reference.
 - There is no maximum date span. A technical safeguard rejects reports above 500
   executions rather than silently truncating them. The ID query is bounded first,
   then one batch fetch loads result snapshots, avoiding collection pagination and
   N+1 queries. A repeatable-read, read-only transaction keeps generation consistent.
 - No searches displays **No obituary searches were run during the selected date
   range.** A recorded zero-result search still lists its searched source, with
-  `hasSearches: true`. An unavailable review integration is explicitly marked
-  incomplete, separately from an available integration returning zero reviews.
-- Only public notice identification fields and synthetic client references are
-  permitted. Full notice contents, addresses, query terms, employee identities,
+  `hasSearches: true`. `reviewsAvailable` is true for the integrated decision source;
+  an empty decision list displays **No matches reviewed.** Database errors return 503.
+- Only public notice identification fields and opaque client-record identifiers
+  are returned. Full notice contents, addresses, query terms, employee identities,
   registered client accounts and real Sun Life client data are not returned.
 
 ### Dependency status and verification
 
-NTF-44 is integrated and now records staff executions through its existing API.
-NTF-45 exists on an unmerged branch and uses a closed synthetic catalog; it is not
-merged or duplicated here. NTF-46/47 review/evidence and NTF-48 collection contracts
-are absent. The account `activity_log` records account changes only and is not
-misused as search/review history. Implement `SearchReportReviewSource` against the
-agreed NTF-46 relationships and timestamps once available. The default adapter
-returns `reviewsAvailable: false`, never fabricated reviews. Scenario 1 is **blocked
-for full upstream acceptance** until real reviewed-match integration exists.
+NTF-44 records staff executions through its existing API. NTF-45/46/47/48 and
+NTF-40/38 are integrated from main. `JpaSearchReportReviewSource` uses the existing
+`MatchDecision` and `CandidateMatch` entities. It queries only to-one associations
+and scopes decisions to the authenticated employee, including for managers.
+Actual publisher/obituary-source reporting, using collection provenance with agreed
+reporting semantics, is a possible future improvement. The current source label
+remains **Collected obituary notice index**.
 
 The application has no localization framework or functional EN/FR switch; this
 page follows the existing English convention. French translation remains dependent
 on the team's shared localization work. No second localization system is added.
 
 Backend: `.\mvnw.cmd -B -ntp verify` from `notify-backend` (Docker required).
-`SearchReportTests` verifies actual PostgreSQL migration, tracking, date filtering,
-privacy, access and empty periods. `SearchReportReviewFixtureTests` uses a clearly
-test-only persisted synthetic review table/adapter to verify the complete DTO
-contract, including unreviewed/out-of-period/unrelated exclusions. It is **fixture
-verification, not completed NTF-46 integration**. Unit tests check validation,
-daylight-saving boundaries, resource limits and review deduplication.
+`SearchReportTests` verifies PostgreSQL tracking, date filtering, privacy, access
+and empty periods. `SearchReportReviewFixtureTests` uses the tracked
+`report/ntf37-review-fixture.sql` resource to insert synthetic rows into the real
+migrated tables and exercises the production review source. Tests cover date
+boundaries, other employees, repeated decisions, empty results and all three
+report sections. `SearchReportMigrationTests` initializes the current main schema
+through V20261216120000, applies only V20261216140000, validates and verifies
+existing data survives. Unit tests check validation, DST, limits and deduplication.
 
 Frontend, from `frontend`: `npm ci`, `npm run lint`, `npm test`,
 `npm run test:coverage`, `npm run build`. Report component tests cover all lists,
-empty/zero-result/unavailable distinctions, validation, authentication headers,
-loading, errors and stale requests.
+empty/zero-result distinctions, decisions without searches, validation,
+authentication headers, loading, errors and stale requests.
 
 Browser checks: set `NODE_EXTRA_CA_CERTS` to the mkcert root certificate as described
 in [Testing](testing.md), then run `npm run test:e2e -- search-report.spec.ts`.
@@ -373,8 +398,8 @@ uses tmpfs PostgreSQL and synthetic dev authentication, and cleans up without
 touching shared database volumes. Both existing desktop Chromium and Pixel 7
 emulation profiles run persisted-source/notice, empty, invalid-range, client-access
 and real staff-search tracking tests. No report API responses are intercepted.
-Review rendering with populated data is component/contract tested; browser checks
-honestly verify unavailable reviews, so they do not establish complete Scenario 1.
+Browser checks insert real match decisions and verify populated review rendering,
+calendar boundaries, employee isolation and repeated decisions without duplicates.
 Optional `E2E_EVIDENCE_DIR` saves actual screenshots outside the repository.
 
 Normal startup remains `docker compose up --build -d --wait`. For synthetic local

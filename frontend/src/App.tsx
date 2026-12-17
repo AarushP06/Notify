@@ -5,6 +5,9 @@ import AssessMatchPage from './AssessMatchPage'
 import AppShell from './AppShell'
 import CollectionSchedulePage from './CollectionSchedulePage'
 import NoticePage from './NoticePage'
+import InvestigationPage from './InvestigationPage'
+import InvestigationsPage from './InvestigationsPage'
+import TransfersPage from './TransfersPage'
 import NoticeSearchPage from './NoticeSearchPage'
 import PublicShell from './PublicShell'
 import SignInPage from './SignInPage'
@@ -52,18 +55,6 @@ export type ClientAuth = {
   signOut: (returnTo?: string) => void
 }
 
-function TransfersPage() {
-  return (
-    <div className="page-stack">
-      <h1>Transfers</h1>
-      <div className="content-card">
-        <p>Coming soon</p>
-        <p><NavLink to="/transfers/destination">Set the transfer destination</NavLink></p>
-      </div>
-    </div>
-  )
-}
-
 function ManagerOnly({ user, redirectTo = '/access-denied' }: { user: User; redirectTo?: string }) {
   return user.role === 'MANAGER' ? <Outlet /> : <Navigate to={redirectTo} replace />
 }
@@ -105,8 +96,11 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
       <Route path="sign-in" element={<Navigate to="/" replace />} />
       <Route element={<AppShell user={user} onSignOut={clientAuth ? () => clientAuth.signOut('/sign-in') : undefined} />}>
         <Route index element={<HomePage user={user} />} />
-        <Route path="investigations" element={<PlaceholderPage title="Investigations" />} />
+        {/* The list of cases; each row links to Assess match (NTF-46) and the case details (NTF-40). */}
+        <Route path="investigations" element={<InvestigationsPage getAccessToken={clientAuth?.getAccessToken} />} />
         <Route path="investigations/matches/:id" element={<AssessMatchPage getAccessToken={clientAuth?.getAccessToken} />} />
+        {/* NTF-40: close a case (an NTF-46 candidate match, by its ID). */}
+        <Route path="investigations/:id" element={<InvestigationPage getAccessToken={clientAuth?.getAccessToken} />} />
         {/* NTF-44: employees search the same collected notices to start an investigation. */}
         <Route path="notices/:id" element={<NoticePage />} />
         <Route path="reports" element={<SearchReportPage getAccessToken={clientAuth?.getAccessToken} />} />
@@ -121,7 +115,7 @@ function AppRoutes({ user, clientAuth }: { user: User | null; clientAuth?: Clien
         <Route path="support/new" element={<Navigate to="/access-denied" replace />} />
         <Route element={<ManagerOnly user={user} />}>
           <Route path="accounts" element={<AccountsPage getAccessToken={clientAuth?.getAccessToken} />} />
-          <Route path="transfers" element={<TransfersPage />} />
+          <Route path="transfers" element={<TransfersPage getAccessToken={clientAuth?.getAccessToken} />} />
           <Route path="transfers/destination" element={<TransferDestinationPage getAccessToken={clientAuth?.getAccessToken} />} />
         </Route>
         <Route path="access-denied" element={<MessagePage title="Access denied" message="You don't have permission to view this page." />} />

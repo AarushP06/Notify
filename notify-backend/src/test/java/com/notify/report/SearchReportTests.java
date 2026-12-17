@@ -25,7 +25,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** Real PostgreSQL execution/result tracking. Review integration is explicitly unavailable. */
+/** Real PostgreSQL execution/result tracking and report access control. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
@@ -73,7 +73,7 @@ class SearchReportTests {
                 .andExpect(jsonPath("$.sourcesSearched[0].name").value("Synthetic index"))
                 .andExpect(jsonPath("$.noticesFound", hasSize(2)))
                 .andExpect(jsonPath("$.noticesFound[0].fullName").value("Fictional Avery Example"))
-                .andExpect(jsonPath("$.reviewsAvailable").value(false))
+                .andExpect(jsonPath("$.reviewsAvailable").value(true))
                 .andExpect(jsonPath("$.matchesReviewed", hasSize(0)))
                 .andExpect(jsonPath("$.performedBy").doesNotExist())
                 .andExpect(jsonPath("$.noticesFound[0].noticeText").doesNotExist());

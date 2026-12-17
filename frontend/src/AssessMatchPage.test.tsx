@@ -144,3 +144,16 @@ describe('NTF-46 Assess match', () => {
     expect(screen.getByText('Dismisses this possible match. The client record is unchanged.')).toBeInTheDocument()
   })
 })
+
+describe('NTF-40 link to Close case', () => {
+  it('links an undismissed case to its Close case page', async () => {
+    renderPage()
+    expect(await screen.findByRole('link', { name: 'Close case' })).toHaveAttribute('href', `/investigations/${id}`)
+  })
+
+  it('offers no Close case link once the match is dismissed', async () => {
+    renderPage({ ...match, status: 'DISMISSED', decidedAt: '2026-12-15T15:00:00Z', decidedBy: 'auth0|avery' })
+    await screen.findByRole('region', { name: 'Client record' })
+    expect(screen.queryByRole('link', { name: 'Close case' })).not.toBeInTheDocument()
+  })
+})

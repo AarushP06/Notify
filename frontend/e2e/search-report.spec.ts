@@ -1,10 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import { test, expect } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { employeeOrigin, origin, quoted, sql } from './stack.ts'
+import { caseNumberFor, employeeOrigin, origin, quoted, sql } from './stack.ts'
 
 // Isolated PostgreSQL fixtures, no intercepted report responses and no production seed data.
-// NTF-46 is absent: these checks verify the honest unavailable-review state, not completed review integration.
 test('NTF-37: report lists persisted sources and notices with the generated dates', async ({ page }, info) => {
   const month = info.project.name === 'desktop-chromium' ? '01' : '02'
   const day = `2035-${month}-11`
@@ -17,8 +17,25 @@ test('NTF-37: report lists persisted sources and notices with the generated date
     INSERT INTO notice_search_execution (performed_by, executed_at, source, total_found)
     VALUES ('E2E Employee', '2034-01-01T12:00:00Z', 'Outside report period', 0),
            ('Another employee', '${day}T12:00:00Z', 'Another employee source', 0);`)
+  const client = randomUUID()
+  const match = randomUUID()
+  const notice = sql(`INSERT INTO obituary_notice (full_name, death_date, newspaper, published_on, notice_text, source_url, collected_at)
+    VALUES (${quoted(name)}, '${day}', 'Synthetic publisher', '${day}', 'Fictional report notice',
+      ${quoted(`https://example.com/ntf37/${match}`)}, '${day}T12:00:00Z') RETURNING id;`).split('\n')[0].trim()
+  sql(`UPDATE notice_search_result SET notice_id = ${notice} WHERE search_id = ${id};
+    INSERT INTO client_record (id, policy_number, full_name, birth_date, city, policy_status)
+      VALUES (${quoted(client)}, ${quoted(`NTF37-${client.slice(0, 8)}`)}, 'Fictional client', '1950-01-01', 'Sample city', 'ACTIVE');
+    INSERT INTO candidate_match (id, case_number, obituary_notice_id, client_record_id, score, status, created_at)
+      VALUES (${quoted(match)}, ${caseNumberFor(match)}, ${notice}, ${quoted(client)}, 90, 'PENDING', '${day}T12:00:00Z');
+    INSERT INTO match_decision (candidate_match_id, decision, decided_at, decided_by) VALUES
+      (${quoted(match)}, 'NOT_SURE', '${day}T05:00:00Z', 'E2E Employee'),
+      (${quoted(match)}, 'NOT_SURE', '${day}T23:00:00Z', 'E2E Employee'),
+      (${quoted(match)}, 'NOT_SURE', '${day}T04:59:59Z', 'E2E Employee'),
+      (${quoted(match)}, 'NOT_SURE', '2035-${month}-12T05:00:00Z', 'E2E Employee'),
+      (${quoted(match)}, 'NOT_SURE', '${day}T12:00:00Z', 'Another employee');`)
   const snapshot = () => sql(`SELECT row_to_json(s) FROM notice_search_execution s WHERE id = ${id};
-    SELECT row_to_json(r) FROM notice_search_result r WHERE search_id = ${id} ORDER BY notice_id;`)
+    SELECT row_to_json(r) FROM notice_search_result r WHERE search_id = ${id} ORDER BY notice_id;
+    SELECT row_to_json(d) FROM match_decision d WHERE candidate_match_id = ${quoted(match)} ORDER BY id;`)
   const before = snapshot()
   await page.goto(`${employeeOrigin}/`)
   await page.getByRole('link', { name: 'Reports', exact: true }).click()
@@ -31,17 +48,23 @@ test('NTF-37: report lists persisted sources and notices with the generated date
   const api = await reply
   expect(api.status()).toBe(200)
   const body = await api.json()
-  expect(body).toMatchObject({ startDate: day, endDate: day, hasSearches: true, reviewsAvailable: false })
+  expect(body).toMatchObject({ startDate: day, endDate: day, hasSearches: true, reviewsAvailable: true })
   expect(body.searches).toHaveLength(1)
   expect(body.sourcesSearched).toMatchObject([{ name: source, searchId: Number(id) }])
-  expect(body.noticesFound).toMatchObject([{ fullName: name, noticeId: 37001 }])
-  expect(body.matchesReviewed).toEqual([])
+  expect(body.noticesFound).toMatchObject([{ fullName: name, noticeId: Number(notice) }])
+  expect(body.matchesReviewed).toHaveLength(2)
+  expect(body.matchesReviewed).toMatchObject([
+    { matchReference: match, syntheticClientReference: client, outcome: 'NOT_SURE' },
+    { matchReference: match, syntheticClientReference: client, outcome: 'NOT_SURE' },
+  ])
+  expect(new Set(body.matchesReviewed.map((r: { reviewReference: string }) => r.reviewReference)).size).toBe(2)
   const report = page.getByRole('article', { name: 'Generated search report' })
   await expect(report.getByText(`Selected date range: ${day} to ${day}`, { exact: false })).toBeVisible()
   await expect(report.getByText(source, { exact: true })).toBeVisible()
   await expect(report.getByText(name, { exact: true })).toBeVisible()
   await expect(report.getByRole('heading', { name: 'Matches reviewed' })).toBeVisible()
-  await expect(report.getByText(/Match review records are not available/)).toBeVisible()
+  await expect(report.getByRole('region', { name: 'Matches reviewed' }).getByRole('listitem')).toHaveCount(2)
+  await expect(report.getByRole('region', { name: 'Matches reviewed' }).getByText(match, { exact: true })).toHaveCount(2)
   await expect(report.getByText('Outside report period')).toHaveCount(0)
   await expect(report.getByText('Another employee source')).toHaveCount(0)
   expect(snapshot()).toBe(before)
@@ -66,6 +89,7 @@ test('NTF-37: empty period displays an empty report and explanatory message', as
   await expect(page.getByText('No obituary searches were run during the selected date range.')).toBeVisible()
   await expect(page.getByText('No sources searched.')).toBeVisible()
   await expect(page.getByText('No notices found.')).toBeVisible()
+  await expect(page.getByText('No matches reviewed.')).toBeVisible()
   await expect(page.getByText(/Fictional Report/)).toHaveCount(0)
   await capture(page, info.project.name, '03-empty-report')
 })

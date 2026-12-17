@@ -32,26 +32,26 @@ class SearchReportServiceTests {
 
     void boundaries(String day, String start, String end) {
         when(repository.reportIds(anyString(), any(), any(), any())).thenReturn(List.of());
-        when(reviews.read(anyList(), anyString(), any(), any())).thenReturn(new SearchReportReviewSource.ReviewBatch(true, List.of()));
+        when(reviews.read(anyString(), any(), any())).thenReturn(new SearchReportReviewSource.ReviewBatch(true, List.of()));
         assertThat(service.generate(LocalDate.parse(day), LocalDate.parse(day), "staff").hasSearches()).isFalse();
         verify(repository).reportIds(eq("staff"), eq(Instant.parse(start)), eq(Instant.parse(end)), any(Pageable.class));
         verify(repository, never()).reportRows(any());
     }
 
-    @Test void reviewContractIncludesOnlyRecordedReviewsForSelectedSearchesWithinPeriodAndDeduplicates() {
+    @Test void reviewContractIncludesDecisionsWithinPeriodAndDeduplicatesByDecision() {
         when(repository.reportIds(anyString(), any(), any(), any())).thenReturn(List.of(1L));
         var search = new RecordedSearch("staff", Instant.parse("2026-12-11T12:00:00Z"), "Fixture source", 0, List.of());
         org.springframework.test.util.ReflectionTestUtils.setField(search, "id", 1L);
         when(repository.reportRows(List.of(1L))).thenReturn(List.of(search));
-        var included = review("review-1", 1, "2026-12-12T04:59:59Z");
-        when(reviews.read(anyList(), anyString(), any(), any())).thenReturn(new SearchReportReviewSource.ReviewBatch(true,
-                List.of(included, included, review("later-review", 1, "2026-12-12T05:00:00Z"),
-                        review("earlier-review", 1, "2026-12-11T04:59:59Z"), review("unrelated", 2, "2026-12-11T12:00:00Z"))));
+        var included = review("review-1", "2026-12-12T04:59:59Z");
+        when(reviews.read(anyString(), any(), any())).thenReturn(new SearchReportReviewSource.ReviewBatch(true,
+                List.of(included, included, review("later-review", "2026-12-12T05:00:00Z"),
+                        review("earlier-review", "2026-12-11T04:59:59Z"))));
         var report = service.generate(LocalDate.parse("2026-12-11"), LocalDate.parse("2026-12-11"), "staff");
         assertThat(report.matchesReviewed()).containsExactly(included);
         assertThat(report.hasSearches()).isTrue();
         assertThat(report.noticesFound()).isEmpty();
-        verify(reviews).read(List.of(1L), "staff", Instant.parse("2026-12-11T05:00:00Z"), Instant.parse("2026-12-12T05:00:00Z"));
+        verify(reviews).read("staff", Instant.parse("2026-12-11T05:00:00Z"), Instant.parse("2026-12-12T05:00:00Z"));
     }
 
     @Test void oversizedReportFailsWithoutFetchingCollectionsOrSilentlyTruncating() {
@@ -62,16 +62,17 @@ class SearchReportServiceTests {
         verifyNoInteractions(reviews);
     }
 
-    @Test void unavailableReviewSourceCannotSupplyPurportedReviews() {
+    @Test void decisionsAreReportedEvenWithoutSearchExecutions() {
         when(repository.reportIds(anyString(), any(), any(), any())).thenReturn(List.of());
-        when(reviews.read(anyList(), anyString(), any(), any())).thenReturn(new SearchReportReviewSource.ReviewBatch(false,
-                List.of(review("fake", 1, "2026-12-11T12:00:00Z"))));
+        var included = review("review-1", "2026-12-11T12:00:00Z");
+        when(reviews.read(anyString(), any(), any())).thenReturn(new SearchReportReviewSource.ReviewBatch(true, List.of(included)));
         var report = service.generate(LocalDate.parse("2026-12-11"), LocalDate.parse("2026-12-11"), "staff");
-        assertThat(report.matchesReviewed()).isEmpty();
-        assertThat(report.reviewsAvailable()).isFalse();
+        assertThat(report.matchesReviewed()).containsExactly(included);
+        assertThat(report.hasSearches()).isFalse();
+        assertThat(report.reviewsAvailable()).isTrue();
     }
 
-    private SearchReportReviewSource.Review review(String id, long search, String time) {
-        return new SearchReportReviewSource.Review(id, search, "MATCH-SYNTHETIC", "SYNTHETIC-001", Instant.parse(time), "DISMISSED");
+    private SearchReportReviewSource.Review review(String id, String time) {
+        return new SearchReportReviewSource.Review(id, "MATCH-SYNTHETIC", "SYNTHETIC-001", Instant.parse(time), "DIFFERENT_PERSON");
     }
 }

@@ -9,7 +9,7 @@ export type SearchReport = {
   sourcesSearched: { searchId: number; name: string; searchedAt: string }[]
   noticesFound: { searchId: number; noticeId: number; fullName: string; newspaper: string; publishedOn: string }[]
   reviewsAvailable: boolean
-  matchesReviewed: { reviewReference: string; searchId: number; matchReference: string
+  matchesReviewed: { reviewReference: string; matchReference: string
     syntheticClientReference: string; reviewedAt: string; outcome: string }[]
 }
 
@@ -134,9 +134,8 @@ export default function SearchReportPage({ getAccessToken }: { getAccessToken?: 
       <section className="content-card" aria-labelledby="report-matches">
         <h2 id="report-matches">Matches reviewed</h2>
         <p>A reviewed potential match does not necessarily represent a confirmed death.</p>
-        {!report.reviewsAvailable ? <p role="status">Match review records are not available in this version. This section is incomplete.</p>
-          : report.matchesReviewed.length ? <ul>{report.matchesReviewed.map(r => <li key={r.reviewReference}>
-            <strong>{r.matchReference}</strong> · {r.syntheticClientReference} · Search #{r.searchId}
+        {report.matchesReviewed.length ? <ul>{report.matchesReviewed.map(r => <li key={r.reviewReference}>
+            <strong>{r.matchReference}</strong> · {r.syntheticClientReference}
             <span className="report-detail">{timestamp(r.reviewedAt)} · {r.outcome}</span>
           </li>)}</ul> : <p>No matches reviewed.</p>}
       </section>

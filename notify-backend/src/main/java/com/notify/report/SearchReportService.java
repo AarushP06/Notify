@@ -37,10 +37,10 @@ public class SearchReportService {
                     "This report contains too many searches. Choose a shorter date range.");
         }
         var rows = ids.isEmpty() ? List.<RecordedSearch>of() : repository.reportRows(ids);
-        var batch = reviews.read(ids, subject, start, end);
-        // Defend the report period and associations at the integration boundary; deterministic deduplication.
+        var batch = reviews.read(subject, start, end);
+        // Preserve individual audit decisions while excluding duplicate rows and out-of-period timestamps.
         var reviewed = batch.available() ? batch.reviews().stream()
-                .filter(r -> ids.contains(r.searchId()) && !r.reviewedAt().isBefore(start) && r.reviewedAt().isBefore(end))
+                .filter(r -> !r.reviewedAt().isBefore(start) && r.reviewedAt().isBefore(end))
                 .collect(java.util.stream.Collectors.toMap(SearchReportReviewSource.Review::reviewReference,
                         r -> r, (a, b) -> a)).values().stream()
                 .sorted(Comparator.comparing(SearchReportReviewSource.Review::reviewedAt)

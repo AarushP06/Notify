@@ -8,8 +8,8 @@ const fixture: SearchReport = {
   searches: [{ searchId: 1, executedAt: '2026-12-11T12:00:00Z', totalFound: 1, listedNotices: 1 }],
   sourcesSearched: [{ searchId: 1, name: 'Synthetic index', searchedAt: '2026-12-11T12:00:00Z' }],
   noticesFound: [{ searchId: 1, noticeId: 99, fullName: 'Fictional Avery Example', newspaper: 'Synthetic publisher', publishedOn: '2026-12-10' }],
-  reviewsAvailable: true, matchesReviewed: [{ reviewReference: 'R-1', searchId: 1, matchReference: 'M-1',
-    syntheticClientReference: 'SYN-001', reviewedAt: '2026-12-11T20:00:00Z', outcome: 'DISMISSED' }],
+  reviewsAvailable: true, matchesReviewed: [{ reviewReference: 'R-1', matchReference: 'M-1',
+    syntheticClientReference: 'SYN-001', reviewedAt: '2026-12-11T20:00:00Z', outcome: 'DIFFERENT_PERSON' }],
 }
 function response(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status }) }
 function dates(start = '2026-12-11', end = '2026-12-11') {
@@ -48,7 +48,7 @@ describe('NTF-37 search report', () => {
     expect(within(article).getByText('Synthetic index')).toBeVisible()
     expect(within(article).getByText('Fictional Avery Example')).toBeVisible()
     expect(within(article).getByText('M-1')).toBeVisible()
-    expect(within(article).getByText(/DISMISSED/)).toBeVisible()
+    expect(within(article).getByText(/DIFFERENT_PERSON/)).toBeVisible()
     expect(article.querySelector('header')).toContainElement(within(article).getByText(/Selected date range/))
     dates('2026-12-12', '2026-12-14')
     expect(within(article).getByText(/Selected date range: 2026-12-11 to 2026-12-11/)).toBeVisible()
@@ -65,15 +65,24 @@ describe('NTF-37 search report', () => {
     expect(screen.getByText('No matches reviewed.')).toBeVisible()
   })
 
-  it('distinguishes a zero-result search from no searches and incomplete reviews from no reviews', async () => {
+  it('distinguishes a zero-result search from no searches and shows no reviewed matches', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ ...fixture, noticesFound: [],
-      matchesReviewed: [], reviewsAvailable: false })))
+      matchesReviewed: [] })))
     render(<SearchReportPage />); dates(); generate()
     expect(await screen.findByText('No notices found.')).toBeVisible()
     expect(screen.getByText('Synthetic index')).toBeVisible()
     expect(screen.queryByText(/No obituary searches were run/)).not.toBeInTheDocument()
-    expect(screen.getByText(/Match review records are not available/)).toBeVisible()
-    expect(screen.queryByText('No matches reviewed.')).not.toBeInTheDocument()
+    expect(screen.getByText('No matches reviewed.')).toBeVisible()
+  })
+
+  it('renders actual decisions even when the employee ran no searches in the period', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ ...fixture, hasSearches: false,
+      searches: [], sourcesSearched: [], noticesFound: [] })))
+    render(<SearchReportPage />); dates(); generate()
+    expect(await screen.findByText('M-1')).toBeVisible()
+    const matches = screen.getByRole('region', { name: 'Matches reviewed' })
+    expect(within(matches).getByText(/DIFFERENT_PERSON/)).toBeVisible()
+    expect(within(matches).queryByText(/Search #/)).not.toBeInTheDocument()
   })
 
   it('shows loading and prevents duplicate submissions', async () => {
