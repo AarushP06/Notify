@@ -76,18 +76,22 @@ class TransferDecisionTests {
 
     /** An NTF-46 case closed as death confirmed (NTF-40), with a package waiting for review (NTF-38). */
     private CandidateMatch pendingTransfer() throws Exception {
+        return pendingTransfer(employee, "Jean Tremblay");
+    }
+
+    private CandidateMatch pendingTransfer(RequestPostProcessor preparedBy, String clientName) throws Exception {
         var notice = notices.save(new ObituaryNotice("Jean Tremblay", 1948, DEATH_DATE, "Laval", "La Presse",
                 LocalDate.parse("2026-10-23"), "Fictional notice",
                 "https://example.com/notice/" + UUID.randomUUID(), Instant.now()));
         var client = clients.save(new ClientRecord(UUID.randomUUID(),
-                "L-" + UUID.randomUUID().toString().substring(0, 8), "Jean Tremblay",
+                "L-" + UUID.randomUUID().toString().substring(0, 8), clientName,
                 LocalDate.parse("1948-03-12"), "Laval", null, ClientRecord.PolicyStatus.ACTIVE, null));
         var match = matches.save(new CandidateMatch(UUID.randomUUID(), NEXT_CASE_NUMBER.getAndIncrement(),
                 notice, client, 94, null, Instant.now()));
         evidence.save(new EvidenceCheck(match.getId(), EvidenceCheck.Kind.LINK,
                 "https://example.com/funeral-home/jean-tremblay", employeeSubject, Instant.now()));
         closeAsDeathConfirmed(match.getId());
-        mockMvc.perform(post("/api/investigations/{id}/transfer", match.getId()).with(employee))
+        mockMvc.perform(post("/api/investigations/{id}/transfer", match.getId()).with(preparedBy))
                 .andExpect(status().isCreated());
         return match;
     }
@@ -164,7 +168,36 @@ class TransferDecisionTests {
                 .andExpect(jsonPath("$.code").value("ALREADY_PREPARED"));
     }
 
+    @Test
+    void aManagerCannotApproveATransferTheyPreparedThemselves() throws Exception {
+        var match = pendingTransfer(MANAGER, "Jean Tremblay");
+        var id = transferOf(match);
+
+        approve(MANAGER, id)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("OWN_TRANSFER"))
+                .andExpect(jsonPath("$.detail").value("Another manager must review this transfer."));
+        assertThat(packages.findById(id).orElseThrow().getStatus()).isEqualTo(TransferPackage.Status.PENDING_APPROVAL);
+
+        // Another manager reviews it.
+        approve(user("auth0|riley").roles("MANAGER"), id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+    }
+
     // Scenario 2: Reject a transfer
+
+    @Test
+    void theLongestRejectionStillFitsInTheNotification() throws Exception {
+        // Longest client name (200) and reason (1,000): the message must still be saved.
+        var match = pendingTransfer(employee, "J".repeat(200));
+        var reason = "x".repeat(TransferPackageService.MAX_REASON_LENGTH);
+
+        reject(MANAGER, transferOf(match), reason).andExpect(status().isOk());
+        mockMvc.perform(get("/api/notifications").with(employee))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].kind").value("TRANSFER_REJECTED"));
+    }
 
     @Test
     void rejectingWithAReasonReopensTheInvestigationWithTheReasonAttached() throws Exception {

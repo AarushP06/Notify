@@ -28,7 +28,7 @@ class SearchReportMigrationTests {
                     'Preserved notice text', 'https://example.com/ntf37-upgrade', '2026-12-10T12:00:00Z')
                     """);
             var updated = Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
-                    .locations("classpath:db/migration").validateMigrationNaming(true).load();
+                    .locations("classpath:db/migration").target("20261216140000").validateMigrationNaming(true).load();
             assertThat(updated.getConfiguration().isOutOfOrder()).isFalse();
             assertThat(updated.getConfiguration().isValidateOnMigrate()).isTrue();
             var result = updated.migrate();

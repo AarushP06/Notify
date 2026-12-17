@@ -105,6 +105,9 @@ gives a reason. Employees can't do either: the page and `/api/transfers/**` are 
   `decision_reason`) and return the package with its `decision`. A package that was already
   decided gets HTTP 409 `ALREADY_DECIDED`. Two managers deciding at once run one after the other
   (row lock).
+- **Another manager must review it.** Managers can prepare packages too, but the manager who
+  prepared one can't approve it: HTTP 409 `OWN_TRANSFER`, "Another manager must review this
+  transfer.", and nothing changes.
 - **Rejecting reopens the investigation** (`review_record` back to `IN_REVIEW`) and removes the
   date of death NTF-40 recorded on the client. The reason is shown on the case page and in the
   case history ("Transfer rejected: investigation reopened"). The rejected package keeps the

@@ -3,7 +3,6 @@ package com.notify.transfer;
 import java.util.Map;
 
 import org.springframework.dao.DataAccessException;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -40,9 +39,8 @@ class TransferPackageExceptionHandler {
         return problem;
     }
 
-    // Also when two requests for the same case meet the unique constraint.
-    @ExceptionHandler({TransferPackageService.AlreadyPreparedException.class,
-            DataIntegrityViolationException.class})
+    // Also when two requests for the same case meet the unique index (prepare() turns that into this one).
+    @ExceptionHandler(TransferPackageService.AlreadyPreparedException.class)
     ProblemDetail alreadyPrepared() {
         var problem = problem(HttpStatus.CONFLICT, "A transfer package was already prepared for this case.");
         problem.setProperty("code", "ALREADY_PREPARED");
@@ -56,6 +54,14 @@ class TransferPackageExceptionHandler {
                 ? "This transfer was already approved." : "This transfer was already rejected.");
         problem.setProperty("code", "ALREADY_DECIDED");
         problem.setProperty("status", exception.status());
+        return problem;
+    }
+
+    // NTF-33: a manager who prepared the package cannot approve it; another manager reviews it.
+    @ExceptionHandler(TransferPackageService.OwnTransferException.class)
+    ProblemDetail ownTransfer() {
+        var problem = problem(HttpStatus.CONFLICT, "Another manager must review this transfer.");
+        problem.setProperty("code", "OWN_TRANSFER");
         return problem;
     }
 

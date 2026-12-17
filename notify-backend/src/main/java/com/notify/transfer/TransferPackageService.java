@@ -15,6 +15,7 @@ import com.notify.notification.NotificationService;
 import com.notify.notification.StaffNotification;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -71,8 +72,14 @@ public class TransferPackageService {
         if (packages.existsByCaseIdAndStatusNot(caseId, TransferPackage.Status.REJECTED)) {
             throw new AlreadyPreparedException();
         }
-        var saved = packages.saveAndFlush(new TransferPackage(match, review,
-                evidence.findByCaseIdOrderByAddedAtAscIdAsc(caseId), requestedBy, clock.instant()));
+        TransferPackage saved;
+        try {
+            saved = packages.saveAndFlush(new TransferPackage(match, review,
+                    evidence.findByCaseIdOrderByAddedAtAscIdAsc(caseId), requestedBy, clock.instant()));
+        } catch (DataIntegrityViolationException raced) {
+            // Two requests for the same case at once: the unique index lets only one package through.
+            throw new AlreadyPreparedException();
+        }
         // IDs only: no client names in the application log.
         log.info("Transfer package {} prepared for case {} by {}", saved.getId(), match.getCaseNumber(), requestedBy);
         return saved;
@@ -93,10 +100,15 @@ public class TransferPackageService {
      *
      * @throws TransferNotFoundException                if the transfer does not exist
      * @throws TransferPackage.AlreadyDecidedException  if it was already approved or rejected
+     * @throws OwnTransferException                     if the manager prepared it; another manager must review it
      */
     @Transactional
     public TransferPackage approve(long id, String manager) {
         var transfer = packages.findForDecision(id).orElseThrow(TransferNotFoundException::new);
+        // "No client is moved without a review": the one who prepared the package cannot also approve it.
+        if (transfer.getStatus() == TransferPackage.Status.PENDING_APPROVAL && manager.equals(transfer.getRequestedBy())) {
+            throw new OwnTransferException();
+        }
         transfer.approve(manager, clock.instant());
         packages.saveAndFlush(transfer);
         notifications.send(transfer.getRequestedBy(), StaffNotification.Kind.TRANSFER_APPROVED,
@@ -165,6 +177,9 @@ public class TransferPackageService {
     }
 
     static class TransferNotFoundException extends RuntimeException {
+    }
+
+    static class OwnTransferException extends RuntimeException {
     }
 
     static class InvalidReasonException extends RuntimeException {
