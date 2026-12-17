@@ -1,9 +1,35 @@
-import { NavLink, Outlet } from 'react-router'
+import { useCallback, useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import bellIcon from './assets/icons/bell.svg'
 import searchIcon from './assets/icons/search.svg'
 import type { ClientAuth } from './App'
+import { supportFetch } from './supportApi'
+import './SupportTickets.css'
+
+/** NTF-43: how many of the client's tickets have a reply (or closing) they have not seen. */
+function useUnreadSupportTickets(isClient: boolean, clientAuth?: ClientAuth) {
+  const { pathname } = useLocation()
+  const [unread, setUnread] = useState(0)
+  const [refreshes, setRefreshes] = useState(0)
+  const getAccessToken = clientAuth?.getAccessToken
+  useEffect(() => {
+    if (!isClient) return
+    let active = true
+    supportFetch('/api/clients/me/support-tickets', getAccessToken)
+      .then(async (response) => {
+        const body: unknown = response.ok ? await response.json() : null
+        const count = typeof body === 'object' && body !== null ? (body as Record<string, unknown>).unreadCount : null
+        if (active && typeof count === 'number') setUnread(count)
+      })
+      .catch(() => { /* The badge is a convenience; the tickets page shows any error. */ })
+    return () => { active = false }
+  }, [isClient, getAccessToken, pathname, refreshes])
+  const refresh = useCallback(() => setRefreshes((value) => value + 1), [])
+  return { unread: isClient ? unread : 0, refresh }
+}
 
 export default function PublicShell({ isClient, clientAuth }: { isClient: boolean; clientAuth?: ClientAuth }) {
+  const support = useUnreadSupportTickets(isClient, clientAuth)
   return (
     <div className="public-shell">
       <header className="public-header">
@@ -36,6 +62,13 @@ export default function PublicShell({ isClient, clientAuth }: { isClient: boolea
             <NavLink to="/how-it-works">How it works</NavLink>
             <NavLink to="/help">Help</NavLink>
             {isClient && <NavLink to="/support/new">Submit a support ticket</NavLink>}
+            {isClient && (
+              <NavLink to="/support/tickets" aria-label={support.unread > 0
+                ? `My support tickets, ${support.unread} with a new reply` : 'My support tickets'}>
+                My support tickets
+                {support.unread > 0 && <span className="ticket-badge" aria-hidden="true">{support.unread}</span>}
+              </NavLink>
+            )}
           </div>
         </nav>
       </header>
@@ -47,7 +80,7 @@ export default function PublicShell({ isClient, clientAuth }: { isClient: boolea
         </div>
       </div>
 
-      <main className="public-content"><Outlet /></main>
+      <main className="public-content"><Outlet context={{ refreshSupportBadge: support.refresh }} /></main>
 
       <footer className="public-footer">
         <div className="public-footer-inner">

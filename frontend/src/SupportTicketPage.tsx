@@ -101,7 +101,9 @@ export default function SupportTicketPage({ getAccessToken }: { getAccessToken?:
       </form>
       <div role="status" aria-live="polite">
         {saving && <p>Submitting…</p>}
-        {ticketNumber && <div className="support-confirmation"><h2>Ticket submitted successfully</h2><p>Ticket number: <strong>{ticketNumber}</strong></p></div>}
+        {ticketNumber && <div className="support-confirmation"><h2>Ticket submitted successfully</h2><p>Ticket number: <strong>{ticketNumber}</strong></p>
+          {/* NTF-43: the support team's reply appears in the client's tickets. */}
+          <p>Our reply will appear in <a href="/support/tickets">My support tickets</a>.</p></div>}
       </div>
     </div>
   )

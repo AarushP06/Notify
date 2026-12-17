@@ -124,6 +124,7 @@ export default function AppShell({ user, onSignOut }: { user: User; onSignOut?: 
     ? `Investigations  /  ${caseTitle}Assess match`
     // NTF-40: the Close case page of one investigation.
     : pathname.startsWith('/investigations/') ? `Investigations  /  ${caseTitle}Close case`
+    : pathname.startsWith('/support/tickets/') ? 'Support  /  Ticket'
     : pageTitles[pathname] ?? (pathname.startsWith('/notices/') ? 'Notice' : 'Page not found')
   return (
     <div className="app-shell">
