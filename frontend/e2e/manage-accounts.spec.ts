@@ -55,18 +55,19 @@ test('NTF-3 Scenario 1: a manager creates an account with a role, and the change
   await page.getByRole('button', { name: 'Create account' }).click()
   const form = page.getByRole('complementary')
   await expect(form.getByRole('heading', { name: 'Create account' })).toBeVisible()
-  await fillAccount(page, person, 'Employee')
+  // A Manager, not an Employee: active employees would change the Team workload suite's numbers (same database).
+  await fillAccount(page, person, 'Manager')
   await form.getByRole('checkbox', { name: 'Close cases' }).check()
   await form.getByRole('button', { name: 'Create account' }).click()
 
   await expect(notice(page)).toHaveText(
-    `Account created for ${person.fullName} as Employee. They will get an email to set their password.`)
+    `Account created for ${person.fullName} as Manager. They will get an email to set their password.`)
   const row = accountRow(page, person.fullName)
   await expect(row).toContainText(person.email)
-  await expect(row).toContainText('Employee')
+  await expect(row).toContainText('Manager')
   await expect(row).toContainText('Active')
   await expect(row).toContainText('Close cases')
-  expect(roleInDatabase(person.email)).toBe('EMPLOYEE')
+  expect(roleInDatabase(person.email)).toBe('MANAGER')
 
   // The account is still there after a reload, and its history records the creation.
   await page.reload()
@@ -77,14 +78,15 @@ test('NTF-3 Scenario 1: a manager creates an account with a role, and the change
 test('NTF-3 Scenario 2: a manager changes the role of an existing account', async ({ page, isMobile }) => {
   desktopOnly(isMobile)
   const person = newPerson('Role')
-  const created = await page.request.post(`${managerOrigin}/api/accounts`, {
-    data: { ...person, role: 'EMPLOYEE', language: 'EN', permissions: [] },
-  })
-  expect(created.status()).toBe(201)
+  // A suspended employee: an active one would change the Team workload suite's numbers (same database).
+  sql(`INSERT INTO user_account(id, auth_subject, full_name, email, role, language, active, created_at, updated_at)
+    VALUES ('${randomUUID()}', ${quoted('auth0|ntf3-' + person.email)}, ${quoted(person.fullName)},
+      ${quoted(person.email)}, 'EMPLOYEE', 'EN', false, now(), now());`)
   await openAccounts(page)
 
   const row = accountRow(page, person.fullName)
   await expect(row).toContainText('Employee')
+  await expect(row).toContainText('Suspended')
   await row.getByRole('button', { name: `Edit ${person.fullName}` }).click()
   const form = page.getByRole('complementary')
   await expect(form.getByRole('heading', { name: 'Edit account' })).toBeVisible()
@@ -105,7 +107,7 @@ test('NTF-3 Scenario 3: an invalid or duplicate email is refused with a message'
   desktopOnly(isMobile)
   const existing = newPerson('Taken')
   const created = await page.request.post(`${managerOrigin}/api/accounts`, {
-    data: { ...existing, role: 'EMPLOYEE', language: 'EN', permissions: [] },
+    data: { ...existing, role: 'MANAGER', language: 'EN', permissions: [] },
   })
   expect(created.status()).toBe(201)
   await openAccounts(page)
