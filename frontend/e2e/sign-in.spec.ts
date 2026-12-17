@@ -32,6 +32,7 @@ test('NTF-57: staff sign in on Notify\'s own page, stay signed in, and sign out'
   const elsewhere = onlyNotify(page)
   await page.goto(`${signInOrigin}/sign-in`)
   await expect(page.getByRole('heading', { name: 'Welcome to Notify' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('sign-in-page.png'), fullPage: true })
 
   const answer = page.waitForResponse((response) =>
     response.url() === `${signInOrigin}/api/auth/sign-in` && response.request().method() === 'POST')
@@ -68,7 +69,7 @@ test('NTF-57: staff sign in on Notify\'s own page, stay signed in, and sign out'
   expect(elsewhere).toEqual([])
 })
 
-test('NTF-57: a wrong password shows a clear message and keeps the person on the page', async ({ page }) => {
+test('NTF-57: a wrong password shows a clear message and keeps the person on the page', async ({ page }, testInfo) => {
   const elsewhere = onlyNotify(page)
   const email = uniqueEmail('manager')
   await page.goto(`${signInOrigin}/sign-in`)
@@ -79,6 +80,7 @@ test('NTF-57: a wrong password shows a clear message and keeps the person on the
   await expect(page).toHaveURL(`${signInOrigin}/sign-in`)
   await expect(page.getByLabel('Email')).toHaveValue(email)
   await expect(page.getByLabel('Password')).toHaveValue('')
+  await page.screenshot({ path: testInfo.outputPath('sign-in-wrong-password.png'), fullPage: true })
   expect(await page.evaluate(() => localStorage.getItem('notify.session'))).toBeNull()
   expect(elsewhere).toEqual([])
 })

@@ -30,12 +30,17 @@ public record InvestigationResponse(
     public record NoticeBlock(long id, String fullName, LocalDate deathDate) {
     }
 
-    /** NTF-38: the case's transfer package, or null when none was prepared yet. */
-    public record TransferBlock(long id, TransferPackage.Status status, Instant requestedAt) {
+    /**
+     * NTF-38: the case's latest transfer package, or null when none was prepared yet. NTF-33 adds the
+     * manager's decision: after a rejection the case is open again and the reason is shown here.
+     */
+    public record TransferBlock(long id, TransferPackage.Status status, Instant requestedAt, String decidedByName,
+                                Instant decidedAt, String decisionReason) {
     }
 
     static InvestigationResponse of(CandidateMatch match, ReviewRecord review, long evidenceCount,
-                                    String closedByName, TransferPackage transfer) {
+                                    String closedByName, TransferPackage transfer,
+                                    java.util.function.Function<String, String> nameOf) {
         var client = match.getClient();
         var notice = match.getNotice();
         return new InvestigationResponse(match.getId(), match.getCaseNumber(), match.getStatus(),
@@ -45,6 +50,8 @@ public record InvestigationResponse(
                         client.getDateOfDeath() != null),
                 new NoticeBlock(notice.getId(), notice.getFullName(), notice.getDeathDate()),
                 transfer == null ? null
-                        : new TransferBlock(transfer.getId(), transfer.getStatus(), transfer.getRequestedAt()));
+                        : new TransferBlock(transfer.getId(), transfer.getStatus(), transfer.getRequestedAt(),
+                                transfer.getDecidedBy() == null ? null : nameOf.apply(transfer.getDecidedBy()),
+                                transfer.getDecidedAt(), transfer.getDecisionReason()));
     }
 }

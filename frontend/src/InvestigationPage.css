@@ -54,3 +54,7 @@
   /* Leave room to scroll action buttons above the mobile keyboard after typing in a note. */
   .investigation-page { padding-bottom: 40vh; }
 }
+
+/* NTF-33: a rejected transfer and its reason, on the reopened case. */
+.investigation-rejected { margin: 0 0 8px; padding: 10px 12px; border: 1px solid #f5c2c0; border-radius: 6px; background: #fdf2f2; color: #7a1c1c; font-size: 13px; }
+.investigation-rejected p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

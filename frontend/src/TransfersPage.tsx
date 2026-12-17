@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import type { GetAccessToken } from './auth'
 import './TransfersPage.css'
@@ -14,6 +14,8 @@ type Transfer = {
   notice: { id: number; fullName: string; deathDate: string; newspaper: string; publishedOn: string }
   investigation: { closingNote: string; closedByName: string }
   evidence: { kind: string; content: string }[]
+  /** NTF-33: who approved or rejected it, when and why; null while it waits for review. */
+  decision: { decidedByName: string; decidedAt: string; reason: string | null } | null
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -26,7 +28,7 @@ function strings(value: unknown, keys: string[]): value is Record<string, string
 
 function readTransfer(value: unknown): Transfer | null {
   if (!isRecord(value)) return null
-  const { client, notice, investigation, evidence } = value
+  const { client, notice, investigation, evidence, decision } = value
   if (typeof value.id !== 'number' || typeof value.caseNumber !== 'number' ||
     !strings(value, ['caseId', 'status', 'requestedByName', 'requestedAt']) ||
     !strings(client, ['policyNumber', 'fullName', 'birthDate', 'city', 'dateOfDeath']) ||
@@ -51,33 +53,123 @@ function readTransfer(value: unknown): Transfer | null {
     investigation: { closingNote: investigation.closingNote, closedByName: investigation.closedByName },
     evidence: evidence.filter((item) => strings(item, ['kind', 'content']))
       .map((item) => ({ kind: item.kind, content: item.content })),
+    decision: strings(decision, ['decidedByName', 'decidedAt'])
+      ? { decidedByName: decision.decidedByName, decidedAt: decision.decidedAt,
+        reason: typeof decision.reason === 'string' ? decision.reason : null }
+      : null,
   }
 }
 
-const statusLabels: Record<string, string> = { PENDING_APPROVAL: 'Waiting for review' }
+function readDetail(value: unknown, fallback: string) {
+  if (!isRecord(value)) return fallback
+  const { detail, fieldErrors } = value
+  if (isRecord(fieldErrors) && typeof fieldErrors.reason === 'string') return fieldErrors.reason
+  return typeof detail === 'string' ? detail : fallback
+}
+
+const MAX_REASON_LENGTH = 1000
+
+const statusLabels: Record<string, string> = {
+  PENDING_APPROVAL: 'Waiting for review', APPROVED: 'Approved', REJECTED: 'Rejected',
+}
 const evidenceLabels: Record<string, string> = { NOTE: 'Note', LINK: 'Link', DOCUMENT: 'Document' }
 
 function formatDate(instant: string) {
   return new Date(instant).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
+type Api = (url: string, init?: RequestInit) => Promise<Response>
+
+/**
+ * NTF-33 (US-04.2): approve a transfer, or reject it with a reason. The reason goes to the employee and
+ * reopens the investigation. Only managers reach this page (and the API refuses everyone else).
+ */
+function TransferDecision({ transfer, api, onDecided }: {
+  transfer: Transfer; api: Api; onDecided: (transfer: Transfer) => void
+}) {
+  const reasonId = useId()
+  const [rejecting, setRejecting] = useState(false)
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState<'approve' | 'reject' | null>(null)
+
+  async function decide(action: 'approve' | 'reject') {
+    if (action === 'reject' && !reason.trim()) {
+      setError('Give a reason for rejecting this transfer.')
+      return
+    }
+    setSaving(action)
+    setError(null)
+    try {
+      const response = await api(`/api/transfers/${transfer.id}/${action}`, action === 'approve' ? { method: 'POST' } : {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: reason.trim() }),
+      })
+      const body: unknown = await response.json().catch(() => null)
+      const decided = response.ok ? readTransfer(body) : null
+      if (decided) {
+        onDecided(decided)
+        return
+      }
+      setError(readDetail(body, 'The transfer could not be saved. Please try again.'))
+    } catch {
+      setError('The transfer could not be saved. Please check your connection and try again.')
+    } finally {
+      setSaving(null)
+    }
+  }
+
+  return (
+    <div className="transfer-decision">
+      {rejecting && (
+        <>
+          <label htmlFor={reasonId}>Reason for rejecting</label>
+          <textarea id={reasonId} rows={3} maxLength={MAX_REASON_LENGTH} value={reason}
+            placeholder="What the employee needs to check or fix"
+            onChange={(event) => { setReason(event.target.value); setError(null) }} />
+        </>
+      )}
+      {error && <p className="transfer-error" role="alert">{error}</p>}
+      <div className="transfer-actions">
+        {rejecting ? (
+          <>
+            <button className="transfer-reject" type="button" disabled={saving !== null}
+              onClick={() => void decide('reject')}>{saving === 'reject' ? 'Rejecting…' : 'Confirm rejection'}</button>
+            <button className="transfer-secondary" type="button" disabled={saving !== null}
+              onClick={() => { setRejecting(false); setReason(''); setError(null) }}>Cancel</button>
+          </>
+        ) : (
+          <>
+            <button className="transfer-approve" type="button" disabled={saving !== null}
+              onClick={() => void decide('approve')}>{saving === 'approve' ? 'Approving…' : 'Approve'}</button>
+            <button className="transfer-secondary" type="button" disabled={saving !== null}
+              onClick={() => { setRejecting(true); setError(null) }}>Reject</button>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 /**
  * NTF-38 (US-04.1): the transfer packages employees prepared, for the manager's review.
- * Approving one is NTF-33; where approved transfers go is NTF-24's destination.
+ * NTF-33 approves or rejects them; where approved transfers go is NTF-24's destination.
  */
 export default function TransfersPage({ getAccessToken }: { getAccessToken?: GetAccessToken }) {
   const [load, setLoad] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
   const [transfers, setTransfers] = useState<Transfer[]>([])
+  const api = useCallback<Api>(async (url, init = {}) => {
+    const token = getAccessToken ? await getAccessToken().catch(() => undefined) : undefined
+    const headers = new Headers(init.headers)
+    if (token) headers.set('Authorization', `Bearer ${token}`)
+    return fetch(url, { ...init, headers, cache: 'no-store' })
+  }, [getAccessToken])
 
   useEffect(() => {
     let active = true
     async function loadTransfers() {
       try {
-        const token = getAccessToken ? await getAccessToken().catch(() => undefined) : undefined
-        const response = await fetch('/api/transfers', {
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined, cache: 'no-store',
-        })
+        const response = await api('/api/transfers')
         const body: unknown = response.ok ? await response.json() : null
         if (!Array.isArray(body)) throw new Error('Unexpected response')
         const list = body.map(readTransfer)
@@ -91,14 +183,17 @@ export default function TransfersPage({ getAccessToken }: { getAccessToken?: Get
     }
     void loadTransfers()
     return () => { active = false }
-  }, [getAccessToken, attempt])
+  }, [api, attempt])
+
+  const replace = (decided: Transfer) =>
+    setTransfers((current) => current.map((transfer) => transfer.id === decided.id ? decided : transfer))
 
   return (
     <div className="page-stack transfers-page">
       <div className="transfers-head">
         <div>
           <h1>Transfers</h1>
-          <p>Transfer packages prepared after a death was confirmed, waiting for your review.</p>
+          <p>Transfer packages prepared after a death was confirmed. Approve them, or reject them with a reason.</p>
         </div>
         <NavLink className="transfers-destination" to="/transfers/destination">Set the transfer destination</NavLink>
       </div>
@@ -112,13 +207,15 @@ export default function TransfersPage({ getAccessToken }: { getAccessToken?: Get
         </div>
       )}
       {load === 'ready' && transfers.length === 0 && (
-        <div className="content-card"><p>No transfers are waiting for review.</p></div>
+        <div className="content-card"><p>No transfers have been prepared yet.</p></div>
       )}
       {load === 'ready' && transfers.map((transfer) => (
         <article key={transfer.id} className="transfer-card" aria-labelledby={`transfer-${transfer.id}`}>
           <header className="transfer-card-head">
             <h2 id={`transfer-${transfer.id}`}>Case #{transfer.caseNumber} · {transfer.client.fullName}</h2>
-            <span className="transfer-status">{statusLabels[transfer.status] ?? transfer.status}</span>
+            <span className={`transfer-status transfer-status-${transfer.status.toLowerCase()}`}>
+              {statusLabels[transfer.status] ?? transfer.status}
+            </span>
           </header>
           <p className="transfer-meta">
             Prepared by {transfer.requestedByName} on {formatDate(transfer.requestedAt)} ·{' '}
@@ -143,6 +240,14 @@ export default function TransfersPage({ getAccessToken }: { getAccessToken?: Get
               )}
             </dd></div>
           </dl>
+          {transfer.decision ? (
+            <p className="transfer-decided" role="status">
+              {transfer.status === 'REJECTED' ? 'Rejected' : 'Approved'} by {transfer.decision.decidedByName} on{' '}
+              {formatDate(transfer.decision.decidedAt)}{transfer.decision.reason && `: ${transfer.decision.reason}`}
+            </p>
+          ) : transfer.status === 'PENDING_APPROVAL' && (
+            <TransferDecision transfer={transfer} api={api} onDecided={replace} />
+          )}
         </article>
       ))}
     </div>

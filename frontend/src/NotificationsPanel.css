@@ -1,0 +1,10 @@
+/* NTF-33: staff notifications on the home page. */
+.notifications h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--text); font-size: 16px; font-weight: 600; }
+.notifications-count { padding: 2px 8px; border-radius: 999px; background: var(--yellow); color: #1a1400; font-size: 12px; }
+.notifications-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.notification { padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+.notification-unread { border-color: #f2d27a; background: #fffbea; }
+.notification p { margin: 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.notification-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 6px; color: #5c6678; font-size: 12px; }
+.notification-meta a { color: #1a1400; font-weight: 600; }
+.notification-meta button { padding: 0; border: 0; background: none; color: #5c6678; font: inherit; text-decoration: underline; cursor: pointer; }

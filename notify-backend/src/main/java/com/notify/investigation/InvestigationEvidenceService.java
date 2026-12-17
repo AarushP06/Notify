@@ -12,6 +12,8 @@ import com.notify.account.UserAccountRepository;
 import com.notify.match.CandidateMatchRepository;
 import com.notify.match.MatchDecision;
 import com.notify.match.MatchDecisionRepository;
+import com.notify.transfer.TransferPackage;
+import com.notify.transfer.TransferPackageRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,16 +25,18 @@ public class InvestigationEvidenceService {
     private final EvidenceCheckRepository evidence;
     private final MatchDecisionRepository decisions;
     private final UserAccountRepository accounts;
+    private final TransferPackageRepository transfers;
     private final Clock clock;
 
     public InvestigationEvidenceService(CandidateMatchRepository matches, ReviewRecordRepository reviews,
             EvidenceCheckRepository evidence, MatchDecisionRepository decisions,
-            UserAccountRepository accounts, Clock clock) {
+            UserAccountRepository accounts, TransferPackageRepository transfers, Clock clock) {
         this.matches = matches;
         this.reviews = reviews;
         this.evidence = evidence;
         this.decisions = decisions;
         this.accounts = accounts;
+        this.transfers = transfers;
         this.clock = clock;
     }
 
@@ -86,11 +90,31 @@ public class InvestigationEvidenceService {
                     note ? "Note added" : "Evidence added", item.getContent(), item.getAddedAt(),
                     authorName(item.getAddedBy())));
         }
-        reviews.findById(caseId).filter(review -> !review.isOpen()).ifPresent(review ->
+        var current = reviews.findById(caseId).filter(review -> !review.isOpen());
+        current.ifPresent(review ->
                 entries.add(new HistoryEntry(HistoryEntry.Type.CASE_CLOSED,
                         review.getOutcome() == Outcome.DEATH_CONFIRMED
                                 ? "Case closed: death confirmed" : "Case closed: client alive",
                         review.getClosingNote(), review.getClosedAt(), authorName(review.getClosedBy()))));
+        // NTF-33: each transfer package, its decision, and the closing a rejection undid (the package keeps it).
+        for (TransferPackage transfer : transfers.findByCaseIdOrderByIdDesc(caseId)) {
+            boolean currentClosing = current.map(review -> transfer.getClosedAt().equals(review.getClosedAt()))
+                    .orElse(false);
+            if (!currentClosing) {
+                entries.add(new HistoryEntry(HistoryEntry.Type.CASE_CLOSED, "Case closed: death confirmed",
+                        transfer.getClosingNote(), transfer.getClosedAt(), authorName(transfer.getClosedBy())));
+            }
+            entries.add(new HistoryEntry(HistoryEntry.Type.TRANSFER_PREPARED, "Transfer prepared for review", null,
+                    transfer.getRequestedAt(), authorName(transfer.getRequestedBy())));
+            if (transfer.getStatus() == TransferPackage.Status.APPROVED) {
+                entries.add(new HistoryEntry(HistoryEntry.Type.TRANSFER_APPROVED, "Transfer approved",
+                        transfer.getDecisionReason(), transfer.getDecidedAt(), authorName(transfer.getDecidedBy())));
+            } else if (transfer.getStatus() == TransferPackage.Status.REJECTED) {
+                entries.add(new HistoryEntry(HistoryEntry.Type.TRANSFER_REJECTED,
+                        "Transfer rejected: investigation reopened", transfer.getDecisionReason(),
+                        transfer.getDecidedAt(), authorName(transfer.getDecidedBy())));
+            }
+        }
         entries.sort(Comparator.comparing(HistoryEntry::timestamp).reversed());
         return entries;
     }

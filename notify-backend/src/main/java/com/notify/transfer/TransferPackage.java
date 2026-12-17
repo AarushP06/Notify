@@ -33,8 +33,8 @@ import jakarta.persistence.Table;
 @Table(name = "transfer_package")
 public class TransferPackage {
 
-    /** NTF-33 adds approved and rejected. */
-    public enum Status { PENDING_APPROVAL }
+    /** NTF-33: a manager approves or rejects a package that is waiting for review. */
+    public enum Status { PENDING_APPROVAL, APPROVED, REJECTED }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -99,6 +99,17 @@ public class TransferPackage {
     @Column(name = "requested_at", nullable = false, updatable = false)
     private Instant requestedAt;
 
+    /** NTF-33: auth subject of the manager who approved or rejected it. */
+    @Column(name = "decided_by")
+    private String decidedBy;
+
+    @Column(name = "decided_at")
+    private Instant decidedAt;
+
+    /** NTF-33: why it was rejected (required) or a comment on the approval (optional). */
+    @Column(name = "decision_reason", length = 1000)
+    private String decisionReason;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "transfer_package_evidence", joinColumns = @JoinColumn(name = "transfer_package_id"))
     @OrderColumn(name = "position")
@@ -137,6 +148,34 @@ public class TransferPackage {
         evidence.forEach(item -> this.evidence.add(new Evidence(item)));
     }
 
+    /**
+     * NTF-33 Scenario 1: the manager approves the transfer.
+     *
+     * @throws AlreadyDecidedException if it was already approved or rejected
+     */
+    void approve(String manager, Instant now) {
+        decide(Status.APPROVED, null, manager, now);
+    }
+
+    /**
+     * NTF-33 Scenario 2: the manager rejects the transfer and says why.
+     *
+     * @throws AlreadyDecidedException if it was already approved or rejected
+     */
+    void reject(String reason, String manager, Instant now) {
+        decide(Status.REJECTED, reason, manager, now);
+    }
+
+    private void decide(Status decision, String reason, String manager, Instant now) {
+        if (status != Status.PENDING_APPROVAL) {
+            throw new AlreadyDecidedException(status);
+        }
+        this.status = decision;
+        this.decisionReason = reason;
+        this.decidedBy = manager;
+        this.decidedAt = now;
+    }
+
     public Long getId() { return id; }
     public UUID getCaseId() { return caseId; }
     public long getCaseNumber() { return caseNumber; }
@@ -157,7 +196,24 @@ public class TransferPackage {
     public Instant getClosedAt() { return closedAt; }
     public String getRequestedBy() { return requestedBy; }
     public Instant getRequestedAt() { return requestedAt; }
+    public String getDecidedBy() { return decidedBy; }
+    public Instant getDecidedAt() { return decidedAt; }
+    public String getDecisionReason() { return decisionReason; }
     public List<Evidence> getEvidence() { return List.copyOf(evidence); }
+
+    /** NTF-33: the transfer was already approved or rejected (by another manager, or a second click). */
+    public static class AlreadyDecidedException extends RuntimeException {
+        private final Status status;
+
+        AlreadyDecidedException(Status status) {
+            super("Transfer already " + status);
+            this.status = status;
+        }
+
+        public Status status() {
+            return status;
+        }
+    }
 
     /** One evidence item, as it was when the package was prepared. */
     @Embeddable
